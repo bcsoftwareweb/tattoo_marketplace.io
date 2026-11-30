@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useDemo } from "@/context/demo-context";
 import { canReschedule, type BookingAction } from "@/lib/booking";
+import { cancellationOutcome, cancellationPolicyFor, cancellationSummary, settleCancellation } from "@/lib/cancellation";
 import { formatDate, formatDateTime, formatTime, money } from "@/lib/format";
 import { quoteSplit } from "@/lib/money";
 import { bookingPath } from "@/lib/permissions";
@@ -186,6 +187,9 @@ function BookingBody({ role, booking, onAct }: { role: Role; booking: Booking; o
           {role === "customer" && ["pending", "artist_proposed_changes", "awaiting_customer_confirmation", "awaiting_deposit", "confirmed"].includes(booking.status) ? (
             confirmCancel ? (
               <div className="grid gap-2">
+                <p className="text-sm text-mute">{cancellationSummary(cancellationPolicyFor(artist?.cancellation))}</p>
+                <p className="text-sm">{cancellationOutcome(settleCancellation(booking, cancellationPolicyFor(artist?.cancellation), state.transactions, booking.id, new Date().toISOString()))}</p>
+                {artist?.cancellation.guidelines ? <p className="text-sm text-mute">{artist.cancellation.guidelines}</p> : null}
                 <Field label="Cancellation note"><Area value={note} onChange={(event) => setNote(event.target.value)} /></Field>
                 <Button type="button" onClick={() => onAct({ type: "cancel", note })}>Confirm cancellation</Button>
               </div>

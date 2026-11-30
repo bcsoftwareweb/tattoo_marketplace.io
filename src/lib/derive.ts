@@ -1,3 +1,4 @@
+import { cancellationPolicyFor } from "@/lib/cancellation";
 import type { DemoState } from "@/lib/types";
 
 export function deriveState(state: DemoState): DemoState {
@@ -23,7 +24,15 @@ export function deriveState(state: DemoState): DemoState {
     );
     const startingPrice = priced.length ? Math.min(...priced.map((service) => service.minPrice)) : artist.startingPrice;
     const featured = artist.verificationStatus === "approved" ? artist.featured : false;
-    return { ...artist, shopIds: Array.isArray(artist.shopIds) ? artist.shopIds : [], rating, reviewCount: reviews.length, startingPrice, featured };
+    return {
+      ...artist,
+      shopIds: Array.isArray(artist.shopIds) ? artist.shopIds : [],
+      cancellation: cancellationPolicyFor(artist.cancellation),
+      rating,
+      reviewCount: reviews.length,
+      startingPrice,
+      featured,
+    };
   });
   return { ...state, artists, posts, shops, hireRequests };
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useDemo } from "@/context/demo-context";
+import { cancellationPolicyFor, cancellationSummary } from "@/lib/cancellation";
 import { hasVerifiedDesignOwnership } from "@/lib/design-ownership";
 import { formatDate, formatDuration, formatTime, money, weekdayName } from "@/lib/format";
 import { portfolioFor, reviewsFor, servicesFor } from "@/lib/selectors";
@@ -125,6 +126,13 @@ export function ArtistProfile({ slug }: { slug: string }) {
             </li>
           ))}
         </ol>
+      </section>
+
+      <section className={`${frame} py-16`}>
+        <p className="font-display text-xs uppercase tracking-[0.28em] text-mist">Cancellation</p>
+        <h2 className="mt-3 font-express text-[clamp(2.25rem,4vw,3.5rem)] leading-[0.95]">Notice and deposits</h2>
+        <p className="mt-5 max-w-2xl text-sm leading-6 text-mist">{cancellationSummary(cancellationPolicyFor(artist.cancellation))}</p>
+        <p className="mt-4 max-w-2xl text-sm leading-6">{artist.cancellation.guidelines}</p>
       </section>
 
       <section className="border-y border-line bg-white py-14">

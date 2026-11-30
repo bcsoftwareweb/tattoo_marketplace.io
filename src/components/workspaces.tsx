@@ -11,6 +11,7 @@ import { FlashVideo } from "@/components/flash-video";
 import { RelativeTime } from "@/components/relative-time";
 import { useDemo } from "@/context/demo-context";
 import { appointmentSlotsForDate } from "@/lib/availability";
+import { cancellationPolicyFor, cancellationSummary } from "@/lib/cancellation";
 import { canReschedule } from "@/lib/booking";
 import { BOROUGHS, PLACEMENTS, WEEKDAYS } from "@/lib/constants";
 import { latestDesignOwnershipRequest } from "@/lib/design-ownership";
@@ -520,7 +521,8 @@ export function ArtistProfileEditor() {
   useEffect(() => setForm(artist), [artist]);
   if (!form) return null;
   return (
-    <form className="grid max-w-3xl gap-4" onSubmit={(event) => { event.preventDefault(); updateArtist(form); }}>
+    <div className="grid max-w-3xl gap-10">
+    <form className="grid gap-4" onSubmit={(event) => { event.preventDefault(); updateArtist(form); }}>
       <PageHeader eyebrow="Artist" title="Profile" description="Changes show on your public page." />
       <Photo src={form.photo} alt="" className="h-32 w-28" />
       <label className="text-sm">Profile photo<input className="mt-2 block" type="file" accept="image/*" onChange={async (event) => {
@@ -581,6 +583,71 @@ export function ArtistProfileEditor() {
       </Field>
       <ul className="flex flex-wrap gap-2">{form.specialties.map((item) => <li key={item}><button type="button" className="border border-line px-2 py-1 text-sm" onClick={() => setForm({ ...form, specialties: form.specialties.filter((entry) => entry !== item) })}>{item} ×</button></li>)}</ul>
       <Button type="submit">Save profile</Button>
+    </form>
+    <CancellationRules />
+    </div>
+  );
+}
+
+function CancellationRules() {
+  const artist = useSignedArtist();
+  const { saveCancellation } = useDemo();
+  const saved = cancellationPolicyFor(artist?.cancellation);
+  const [noticeHours, setNoticeHours] = useState<"24" | "48">(String(saved.noticeHours) as "24" | "48");
+  const [lateRule, setLateRule] = useState(saved.lateRule);
+  const [keepPercent, setKeepPercent] = useState(String(saved.keepPercent));
+  const [guidelines, setGuidelines] = useState(saved.guidelines);
+  useEffect(() => {
+    const next = cancellationPolicyFor(artist?.cancellation);
+    setNoticeHours(String(next.noticeHours) as "24" | "48");
+    setLateRule(next.lateRule);
+    setKeepPercent(String(next.keepPercent));
+    setGuidelines(next.guidelines);
+  }, [artist]);
+  if (!artist) return null;
+  const draft = cancellationPolicyFor({
+    noticeHours: noticeHours === "24" ? 24 : 48,
+    lateRule,
+    keepPercent: Number(keepPercent),
+    guidelines,
+  });
+  return (
+    <form className="grid gap-4 border border-line bg-white p-5" onSubmit={(event) => {
+      event.preventDefault();
+      saveCancellation({
+        noticeHours: noticeHours === "24" ? 24 : 48,
+        lateRule,
+        keepPercent: Number(keepPercent),
+        guidelines,
+      });
+    }}>
+      <div>
+        <h2 className="font-display text-2xl">Cancellation rules</h2>
+        <p className="mt-2 text-sm text-mute">Customers need 24 or 48 hours' notice. Enough notice refunds the deposit. You decide what happens when they cancel later.</p>
+      </div>
+      <Field label="Notice">
+        <SelectInput value={noticeHours} onChange={(event) => setNoticeHours(event.target.value === "24" ? "24" : "48")}>
+          <option value="24">24 hours</option>
+          <option value="48">48 hours</option>
+        </SelectInput>
+      </Field>
+      <Field label="Late cancellation">
+        <SelectInput value={lateRule} onChange={(event) => setLateRule(event.target.value === "keep_percent" || event.target.value === "full_refund" ? event.target.value : "keep_deposit")}>
+          <option value="keep_deposit">Keep the full deposit</option>
+          <option value="keep_percent">Keep a percentage of the deposit</option>
+          <option value="full_refund">Refund the full deposit</option>
+        </SelectInput>
+      </Field>
+      {lateRule === "keep_percent" ? (
+        <Field label="Percentage kept">
+          <TextInput inputMode="numeric" min={1} max={99} value={keepPercent} onChange={(event) => setKeepPercent(event.target.value)} />
+        </Field>
+      ) : null}
+      <Field label="Guidelines">
+        <Area value={guidelines} onChange={(event) => setGuidelines(event.target.value)} />
+      </Field>
+      <p className="text-sm text-mute">{cancellationSummary(draft)}</p>
+      <Button type="submit">Save cancellation rules</Button>
     </form>
   );
 }

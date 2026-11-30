@@ -8,9 +8,9 @@ export function CancellationPolicy() {
     <>
       <p className="mt-6 text-mute">{state.settings.cancellationPolicy}</p>
       <h2 className="mt-10 font-display text-2xl">Cancelling a booking</h2>
-      <p className="mt-3 text-mute">Open the booking from your account and choose Cancel appointment. Add a short note so the artist knows why. Pending requests can be cancelled at any time before the artist confirms.</p>
+      <p className="mt-3 text-mute">Open the booking from your account and choose Cancel appointment. The booking shows the artist&apos;s notice window and exactly what happens to the deposit before you confirm. Add a short note so the artist knows why.</p>
       <h2 className="mt-10 font-display text-2xl">Deposits and refunds</h2>
-      <p className="mt-3 text-mute">A deposit holds the artist&apos;s time and is credited toward the final price. Each artist sets their own rules for returning a deposit after a cancellation. If something went wrong with a confirmed or completed booking, open a dispute from the booking and an administrator will review it and can issue a refund.</p>
+      <p className="mt-3 text-mute">A deposit holds the artist&apos;s time and is credited toward the final price. Cancelling with the artist&apos;s required notice, 24 or 48 hours, refunds the deposit. If you cancel later, the artist&apos;s rule applies: they may keep the deposit, keep a percentage of it, or still refund it in full. If something went wrong with a confirmed or completed booking, open a dispute from the booking and an administrator will review it.</p>
     </>
   );
 }

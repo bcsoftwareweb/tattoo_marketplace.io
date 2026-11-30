@@ -3,6 +3,7 @@ import { addDays, weekdayIndex } from "@/lib/format";
 import { balanceSplit, depositSplit } from "@/lib/money";
 import { deriveState } from "@/lib/derive";
 import { appointmentDurationForService, holdsAppointmentSlot } from "@/lib/availability";
+import { cancellationPolicyFor } from "@/lib/cancellation";
 import type {
   Artist,
   AvailabilityDay,
@@ -25,7 +26,7 @@ import type {
 const COMMISSION = 12;
 
 // Raise this whenever demo data or persisted state schemas change, so browsers with saved data pick them up.
-export const SEED_VERSION = 11;
+export const SEED_VERSION = 12;
 
 export const ADMIN_PROFILE = {
   id: "avery-quinn",
@@ -680,6 +681,56 @@ const MORE_ARTISTS: ArtistInput[] = [
   }),
 ];
 
+function cancellationFor(id: string): Artist["cancellation"] {
+  if (id === "nova-reyes") {
+    return cancellationPolicyFor({
+      noticeHours: 48,
+      lateRule: "keep_deposit",
+      keepPercent: 50,
+      guidelines: "Cancel at least 48 hours before the sitting for a full deposit refund. Inside that window the deposit stays with me, because the chair was held for you.",
+    });
+  }
+  if (id === "hana-kim") {
+    return cancellationPolicyFor({
+      noticeHours: 24,
+      lateRule: "keep_percent",
+      keepPercent: 50,
+      guidelines: "Cancel at least 24 hours ahead for a full deposit refund. A later cancellation keeps half the deposit and refunds the rest.",
+    });
+  }
+  if (id === "julian-cho") {
+    return cancellationPolicyFor({
+      noticeHours: 48,
+      lateRule: "full_refund",
+      keepPercent: 50,
+      guidelines: "Give 48 hours' notice when you can. The deposit is refunded in full even if the cancellation is later than that.",
+    });
+  }
+  const variant = id.length % 3;
+  if (variant === 1) {
+    return cancellationPolicyFor({
+      noticeHours: 24,
+      lateRule: "keep_percent",
+      keepPercent: 50,
+      guidelines: "Cancel at least 24 hours before the appointment for a full deposit refund. Inside that window, half the deposit stays with the artist.",
+    });
+  }
+  if (variant === 2) {
+    return cancellationPolicyFor({
+      noticeHours: 48,
+      lateRule: "full_refund",
+      keepPercent: 50,
+      guidelines: "48 hours' notice is appreciated. The deposit is refunded in full whenever you cancel before the sitting.",
+    });
+  }
+  return cancellationPolicyFor({
+    noticeHours: 48,
+    lateRule: "keep_deposit",
+    keepPercent: 50,
+    guidelines: "Cancel at least 48 hours before the appointment for a full deposit refund. A later cancellation keeps the deposit with the artist.",
+  });
+}
+
 function toArtist(input: ArtistInput): Artist {
   return {
     id: input.id,
@@ -708,6 +759,7 @@ function toArtist(input: ArtistInput): Artist {
     joinedAt: input.joinedAt,
     instagram: input.instagram,
     shopIds: input.id === "nova-reyes" ? ["atelier-north"] : input.id === "sage-okonkwo" ? ["30th-avenue-studio"] : [],
+    cancellation: cancellationFor(input.id),
   };
 }
 
@@ -1939,7 +1991,7 @@ function buildState(): DemoState {
     settings: {
       commissionPercent: COMMISSION,
       bookingPolicy: "Artists respond to requests by accepting, declining, or proposing a new time and price. The appointment time is reserved only after the deposit is confirmed.",
-      cancellationPolicy: "Customers can cancel a pending or confirmed booking. Cancelled appointment times return to the artist's calendar.",
+      cancellationPolicy: "Each artist sets a 24- or 48-hour cancellation notice. Cancelling with that much notice refunds the deposit. A later cancellation follows the artist's rule: they may keep the deposit, keep a percentage of it, or refund it in full.",
       platformName: "BLACKLINE",
       supportEmail: "hello@blackline.demo",
       tagline: "A curated index of New York tattoo artists.",
@@ -1992,8 +2044,10 @@ export function upgradeState(stored: DemoState): DemoState {
     ...booking,
     durationMinutes: booking.durationMinutes ?? appointmentDurationForService(booking.serviceId, services),
   }));
+  const seededArtists = new Map(seed.artists.map((artist) => [artist.id, artist]));
   const artists = withMissing(stored.artists, seed.artists).map((artist) => ({
     ...artist,
+    cancellation: artist.cancellation ?? seededArtists.get(artist.id)?.cancellation,
     availability: artist.availability.map((day) => {
       const hasHeldAppointment = bookings.some(
         (booking) => booking.artistId === artist.id && booking.appointmentDate === day.date && holdsAppointmentSlot(booking),

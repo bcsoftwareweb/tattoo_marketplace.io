@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useDemo } from "@/context/demo-context";
 import { MonthCalendar } from "@/components/calendar";
 import { appointmentDurationForService, appointmentSlotsForDate } from "@/lib/availability";
+import { cancellationPolicyFor, cancellationSummary } from "@/lib/cancellation";
 import { PLACEMENTS, SIZES } from "@/lib/constants";
 import { readImageFile } from "@/lib/files";
 import { formatTime, money } from "@/lib/format";
@@ -88,6 +89,7 @@ export function RequestForm({ slug }: { slug: string }) {
       <div>
         <p className="text-xs uppercase tracking-[0.18em] text-mute">{artist.studioName}</p>
         <h1 className="mt-3 font-display text-4xl md:text-5xl">Request {artist.name}</h1>
+        <p className="mt-4 max-w-xl text-sm leading-6 text-mute">{cancellationSummary(cancellationPolicyFor(artist.cancellation))} {artist.cancellation.guidelines}</p>
         <div className="mt-8 grid gap-4">
           <Field label="Service">
             <SelectInput value={serviceId} onChange={(event) => {

@@ -1,3 +1,4 @@
+import { cancellationOutcome, cancellationPolicyFor, settleCancellation } from "@/lib/cancellation";
 import { ADMIN_ID, DEMO_TODAY, TIME_SLOTS } from "@/lib/constants";
 import { formatDate, formatTime } from "@/lib/format";
 import { balanceSplit, depositSplit } from "@/lib/money";
@@ -8,6 +9,7 @@ import type {
   AppNotification,
   Booking,
   BookingStatus,
+  CancellationPolicy,
   PlatformSettings,
   Transaction,
 } from "@/lib/types";
@@ -92,6 +94,7 @@ export function transitionBooking(
   settings: PlatformSettings,
   transactions: Transaction[],
   now: string,
+  policy?: CancellationPolicy,
 ): TransitionResult {
   if (action.type === "accept") {
     if (!isArtist(actor, booking)) return fail("Only the booked artist can accept this request.");
@@ -286,14 +289,30 @@ export function transitionBooking(
       "confirmed",
     ];
     if (!allowed.includes(booking.status)) return fail("This appointment can no longer be cancelled.");
-    const note = action.note.trim() || "Cancelled by the customer.";
+    const rules = cancellationPolicyFor(policy);
+    const settlement = settleCancellation(booking, rules, transactions, booking.id, now);
+    const reason = action.note.trim() || "Cancelled by the customer.";
+    const outcome = cancellationOutcome(settlement);
+    const note = `${reason} ${outcome}`;
     return {
       ok: true,
       booking: stamp(booking, "cancelled", note, "customer", now),
-      transactions: [],
+      transactions: settlement.refund > 0
+        ? [{
+            bookingId: booking.id,
+            customerId: booking.customerId,
+            artistId: booking.artistId,
+            type: "refund",
+            amount: -settlement.refund,
+            commission: -settlement.refundCommission,
+            artistNet: -settlement.refundNet,
+            createdAt: now,
+            note: outcome,
+          }]
+        : [],
       notifications: [
         notice("artist", booking.artistId, "Appointment cancelled", note, booking.id, "booking"),
-        notice("customer", booking.customerId, "Cancellation saved", "The appointment is marked cancelled.", booking.id, "booking"),
+        notice("customer", booking.customerId, "Cancellation saved", outcome, booking.id, "payment"),
       ],
       activity: [
         { userId: booking.customerId, role: "customer", text: `Cancelled ${booking.serviceName}.`, createdAt: now },

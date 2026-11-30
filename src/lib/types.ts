@@ -116,6 +116,16 @@ export interface DesignOwnershipRequest {
   reviewerNote?: string;
 }
 
+export type LateCancellationRule = "keep_deposit" | "keep_percent" | "full_refund";
+
+export interface CancellationPolicy {
+  noticeHours: 24 | 48;
+  lateRule: LateCancellationRule;
+  /** Share of the deposit the artist keeps when a cancellation misses the notice window. */
+  keepPercent: number;
+  guidelines: string;
+}
+
 export interface Artist {
   id: string;
   slug: string;
@@ -143,6 +153,7 @@ export interface Artist {
   joinedAt: string;
   instagram: string;
   shopIds: string[];
+  cancellation: CancellationPolicy;
 }
 
 export interface TattooShop {

@@ -1,4 +1,5 @@
 import { transitionBooking, type BookingAction } from "@/lib/booking";
+import { cancellationPolicyError, cancellationPolicyFor } from "@/lib/cancellation";
 import { appointmentDurationForService, appointmentSlotsForDate } from "@/lib/availability";
 import { ADMIN_ID, BOROUGHS, DEMO_TODAY, TIME_SLOTS } from "@/lib/constants";
 import { deriveState } from "@/lib/derive";
@@ -9,6 +10,7 @@ import { bookingPath, messagePath } from "@/lib/permissions";
 import type {
   Actor,
   Artist,
+  CancellationPolicy,
   Category,
   ChatMessage,
   Customer,
@@ -64,7 +66,15 @@ function setDay(state: DemoState, artistId: string, date: string, status: "open"
 export function applyBookingAction(state: DemoState, bookingId: string, action: BookingAction, actor: Actor, now: string): Result {
   const booking = state.bookings.find((item) => item.id === bookingId);
   if (!booking) return fail(state, "Booking not found.");
-  const result = transitionBooking(booking, action, actor, state.settings, state.transactions, now);
+  const result = transitionBooking(
+    booking,
+    action,
+    actor,
+    state.settings,
+    state.transactions,
+    now,
+    cancellationPolicyFor(artistOf(state, booking.artistId)?.cancellation),
+  );
   if (!result.ok) return fail(state, result.error);
   const requestedSlot = action.type === "propose" || action.type === "reschedule"
     ? { date: action.date, time: action.time }
@@ -242,6 +252,27 @@ export function updateArtistProfile(state: DemoState, artistId: string, patch: A
   const saved: Artist = { ...next, name: next.name.trim(), bio: next.bio.trim(), specialties };
   return {
     state: deriveState({ ...state, artists: state.artists.map((item) => (item.id === artistId ? saved : item)) }),
+  };
+}
+
+export function updateCancellationPolicy(state: DemoState, artistId: string, policy: CancellationPolicy, actor: Actor): Result {
+  if (actor.role !== "artist" || actor.userId !== artistId) return fail(state, "You can only edit your own cancellation rules.");
+  const artist = artistOf(state, artistId);
+  if (!artist) return fail(state, "Artist not found.");
+  const invalid = cancellationPolicyError({
+    noticeHours: policy.noticeHours,
+    lateRule: policy.lateRule,
+    keepPercent: policy.keepPercent,
+    guidelines: policy.guidelines ?? "",
+  });
+  if (invalid) return fail(state, invalid);
+  const next = cancellationPolicyFor(policy);
+  next.guidelines = policy.guidelines.trim();
+  return {
+    state: {
+      ...state,
+      artists: state.artists.map((item) => (item.id === artistId ? { ...item, cancellation: next } : item)),
+    },
   };
 }
 
@@ -1064,6 +1095,7 @@ export function submitArtistApplication(state: DemoState, input: ArtistApplicati
     joinedAt: now.slice(0, 10),
     instagram: handle,
     shopIds: [],
+    cancellation: cancellationPolicyFor(undefined),
   };
 
   return {

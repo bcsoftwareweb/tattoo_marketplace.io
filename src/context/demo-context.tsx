@@ -38,6 +38,7 @@ import {
   togglePostLike,
   toggleFeatured,
   updateArtistProfile,
+  updateCancellationPolicy,
   updateCustomer,
   updatePortfolio,
   updateService,
@@ -59,7 +60,7 @@ import {
 import { createSeed, upgradeState } from "@/lib/seed";
 import { clearCommunityVideos, deleteCommunityVideo } from "@/lib/community-video";
 import { loadLocalAccounts, loadSession, loadState, saveLocalAccounts, saveSession, saveState } from "@/lib/storage";
-import type { Actor, Category, Customer, DemoState, PlatformSettings, PortfolioItem, Role, Service, Session, TattooShop, TattooStyle } from "@/lib/types";
+import type { Actor, CancellationPolicy, Category, Customer, DemoState, PlatformSettings, PortfolioItem, Role, Service, Session, TattooShop, TattooStyle } from "@/lib/types";
 import { uid } from "@/lib/format";
 
 interface Toast {
@@ -80,6 +81,7 @@ interface DemoContextValue {
   toast: (text: string) => void;
   dismissToast: (id: string) => void;
   updateArtist: (patch: ArtistPatch) => string | null;
+  saveCancellation: (policy: CancellationPolicy) => string | null;
   addPortfolioItem: (input: Omit<PortfolioItem, "id" | "artistId" | "createdAt">) => string | null;
   editPortfolio: (id: string, patch: Partial<PortfolioItem>) => string | null;
   removePortfolio: (id: string) => string | null;
@@ -251,6 +253,11 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         const who = actor();
         if (!who) return "Sign in again.";
         return commit(updateArtistProfile(state, who.userId, patch, who), "Profile saved.");
+      },
+      saveCancellation: (policy) => {
+        const who = actor();
+        if (!who) return "Sign in again.";
+        return commit(updateCancellationPolicy(state, who.userId, policy, who), "Cancellation rules saved.");
       },
       addPortfolioItem: (input) => {
         const who = actor();
