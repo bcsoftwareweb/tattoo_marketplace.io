@@ -10,6 +10,7 @@ import { quoteSplit } from "@/lib/money";
 import { bookingPath } from "@/lib/permissions";
 import { slotsFor } from "@/lib/mutations";
 import type { Booking, Role } from "@/lib/types";
+import { ReviewComposer } from "@/components/reviews";
 import { Button, Empty, Field, PageHeader, Photo, SelectInput, StatusPill, TextInput, Area } from "@/components/ui";
 
 export function BookingCards({ bookings, role, empty, pageSize }: { bookings: Booking[]; role: Role; empty: string; pageSize?: number }) {
@@ -117,6 +118,13 @@ function BookingBody({ role, booking, onAct }: { role: Role; booking: Booking; o
               ))}
             </ol>
           </div>
+          {role === "customer" && booking.status === "completed" ? (
+            <section className="border border-line bg-white p-5">
+              <h2 className="font-display text-2xl">Review</h2>
+              <p className="mt-2 mb-4 text-sm text-mute">Rate {artist?.name ?? "this artist"} for this completed sitting.</p>
+              <ReviewComposer bookingId={booking.id} />
+            </section>
+          ) : null}
         </section>
         <aside className="grid h-fit gap-4 border border-line bg-white p-5">
           <h2 className="font-display text-2xl">Price</h2>

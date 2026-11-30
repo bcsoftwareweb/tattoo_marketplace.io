@@ -6,7 +6,7 @@ export const metadata = { title: "About" };
 
 const points = [
   ["The index", "Approved artists only. Each listing carries a neighborhood, the styles they tattoo, a starting price, and the next available appointment times."],
-  ["The page", "Portfolio, services, hours, and reviews are public before anyone sends a message. You can read a studio without an account."],
+  ["The page", "Portfolio, services, hours, and reviews are public before anyone sends a message. After a completed sitting, that customer can rate the artist."],
   ["The request", "A sitting starts as a written brief: the idea, placement, size, budget, references, and an available appointment time."],
   ["The answer", "The artist accepts, declines, or counters with another time and price. The agreed time is reserved after the deposit is confirmed."],
 ];

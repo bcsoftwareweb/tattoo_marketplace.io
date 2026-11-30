@@ -17,6 +17,7 @@ import type {
   PlatformSettings,
   PortfolioItem,
   ReferenceImage,
+  Review,
   Service,
   SocialPost,
   TattooStyle,
@@ -701,6 +702,88 @@ export function setCustomerStatus(state: DemoState, customerId: string, status: 
       customers: state.customers.map((item) => (item.id === customerId ? { ...item, status } : item)),
       activity: [{ id: uid("act"), userId: actor.userId, role: "admin", text: `${status === "suspended" ? "Suspended" : "Reactivated"} ${customer.name}.`, createdAt: now }, ...state.activity],
     },
+  };
+}
+
+export interface ReviewDraft {
+  bookingId: string;
+  rating: number;
+  title: string;
+  body: string;
+}
+
+export function submitArtistReview(state: DemoState, draft: ReviewDraft, actor: Actor, now: string): Result {
+  if (actor.role !== "customer") return fail(state, "Sign in as a customer to review an artist.");
+  const customer = state.customers.find((item) => item.id === actor.userId);
+  if (!customer || customer.status !== "active") return fail(state, "This customer account cannot leave reviews.");
+  const booking = state.bookings.find((item) => item.id === draft.bookingId);
+  if (!booking || booking.customerId !== customer.id) return fail(state, "That visit is not on this account.");
+  if (booking.status !== "completed") return fail(state, "You can review an artist after the sitting is completed.");
+  const artist = artistOf(state, booking.artistId);
+  if (!artist) return fail(state, "Artist not found.");
+  if (!Number.isInteger(draft.rating) || draft.rating < 1 || draft.rating > 5) return fail(state, "Choose a rating from 1 to 5.");
+  const title = draft.title.trim();
+  const body = draft.body.trim();
+  if (title.length < 3 || title.length > 80) return fail(state, "Give the review a title between 3 and 80 characters.");
+  if (body.length < 20 || body.length > 600) return fail(state, "Write at least a sentence about the sitting, up to 600 characters.");
+  const existing = state.reviews.find((review) => review.bookingId === booking.id);
+  if (existing && existing.customerId !== customer.id) return fail(state, "This visit already has a review.");
+  if (existing?.status === "removed") return fail(state, "An administrator removed this review.");
+
+  const review: Review = existing
+    ? { ...existing, rating: draft.rating, title, body }
+    : {
+        id: uid("rev"),
+        artistId: artist.id,
+        customerId: customer.id,
+        bookingId: booking.id,
+        rating: draft.rating,
+        title,
+        body,
+        createdAt: now,
+        status: "published",
+      };
+  const reviews = existing
+    ? state.reviews.map((item) => (item.id === existing.id ? review : item))
+    : [review, ...state.reviews];
+
+  return {
+    state: deriveState({
+      ...state,
+      reviews,
+      notifications: [
+        {
+          id: uid("nt"),
+          userId: artist.id,
+          role: "artist",
+          title: existing ? `${customer.name} updated a review` : `New review from ${customer.name}`,
+          body: `${draft.rating} stars · ${title}`,
+          href: bookingPath("artist", booking.id),
+          read: false,
+          createdAt: now,
+          kind: "system",
+        },
+        ...state.notifications,
+      ],
+      activity: [
+        {
+          id: uid("act"),
+          userId: customer.id,
+          role: "customer",
+          text: `${existing ? "Updated" : "Published"} a review of ${artist.name}.`,
+          createdAt: now,
+        },
+        {
+          id: uid("act"),
+          userId: artist.id,
+          role: "artist",
+          text: `${customer.name} ${existing ? "updated" : "published"} a ${draft.rating}-star review.`,
+          createdAt: now,
+        },
+        ...state.activity,
+      ],
+    }),
+    id: review.id,
   };
 }
 

@@ -23,6 +23,7 @@ export default function Page() {
             </li>
           ))}
         </ol>
+        <p className="mt-10 max-w-2xl text-sm leading-6 text-mute">After the artist marks the sitting complete, the customer can rate them and leave a review. Each completed visit gets one review, and the customer can update it later.</p>
       </div>
     </article>
   );

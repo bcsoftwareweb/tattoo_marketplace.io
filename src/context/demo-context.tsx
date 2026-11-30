@@ -27,6 +27,7 @@ import {
   setCustomerStatus,
   setReportStatus,
   setReviewStatus,
+  submitArtistReview,
   setVerification,
   submitDesignOwnershipRequest,
   reviewDesignOwnershipRequest,
@@ -47,6 +48,7 @@ import {
   type ArtistApplication,
   type ArtistPatch,
   type BookingDraft,
+  type ReviewDraft,
   type DesignOwnershipDraft,
   type SocialPostDraft,
   type HireDraft,
@@ -97,6 +99,7 @@ interface DemoContextValue {
   verifyArtist: (artistId: string, status: DemoState["artists"][number]["verificationStatus"], note: string) => string | null;
   setCustomerAccess: (customerId: string, status: Customer["status"]) => string | null;
   moderateReview: (reviewId: string, status: DemoState["reviews"][number]["status"]) => string | null;
+  submitReview: (draft: ReviewDraft) => string | null;
   resolveReport: (reportId: string, status: DemoState["reports"][number]["status"]) => string | null;
   featureArtist: (artistId: string) => string | null;
   editStyle: (input: TattooStyle) => string | null;
@@ -380,6 +383,11 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         const who = actor();
         if (!who) return "Sign in again.";
         return commit(setReviewStatus(state, reviewId, status, who), "Review updated.");
+      },
+      submitReview: (draft) => {
+        const who = actor();
+        if (!who) return "Sign in as a customer to review an artist.";
+        return commit(submitArtistReview(state, draft, who, now()), "Review saved.");
       },
       resolveReport: (reportId, status) => {
         const who = actor();

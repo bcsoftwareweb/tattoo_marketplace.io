@@ -16,12 +16,12 @@ import { readImageFile } from "@/lib/files";
 import { hashtagLabel, parseHashtags } from "@/lib/hashtags";
 import { formatDate, formatDateTime, formatDuration, money, weekdayName } from "@/lib/format";
 import { deleteCommunityVideo, saveCommunityVideo } from "@/lib/community-video";
-import { isOpenBooking, portfolioFor, servicesFor } from "@/lib/selectors";
+import { isOpenBooking, portfolioFor, reviewsFor, servicesFor } from "@/lib/selectors";
 import { adminStats, artistFinance } from "@/lib/selectors";
 import { homeFor } from "@/lib/permissions";
 import { verificationLabel } from "@/lib/status";
 import type { Artist, BookingStatus, Category, Customer, Service, TattooShop, TattooStyle } from "@/lib/types";
-import { Button, DesignOwnershipBadge, Empty, Field, PageHeader, Photo, SelectInput, StatGrid, StatusPill, Tabs, TextInput, Area } from "@/components/ui";
+import { Button, DesignOwnershipBadge, Empty, Field, PageHeader, Photo, Rating, SelectInput, StatGrid, StatusPill, Tabs, TextInput, Area } from "@/components/ui";
 
 function useSignedArtist() {
   const { state, session } = useDemo();
@@ -90,7 +90,7 @@ export function CustomerBookings() {
   };
   return (
     <div className="grid gap-6">
-      <PageHeader eyebrow="Customer" title="My bookings" description="Open a booking to accept a proposal, pay the deposit, or cancel." />
+      <PageHeader eyebrow="Customer" title="My bookings" description="Open a booking to accept a proposal, pay the deposit, or cancel. Completed sittings can be rated from Reviews." />
       <Tabs tabs={[{ id: "upcoming", label: "Upcoming" }, { id: "pending", label: "Pending" }, { id: "completed", label: "Completed" }, { id: "closed", label: "Closed" }]} value={tab} onChange={setTab} />
       <BookingCards key={tab} bookings={groups[tab] ?? []} role="customer" empty="Nothing in this tab." pageSize={3} />
     </div>
@@ -428,6 +428,7 @@ export function ArtistOverview() {
   const finance = artistFinance(state, artist.id);
   const threads = state.conversations.filter((item) => item.artistId === artist.id).slice(0, 3);
   const activity = state.activity.filter((item) => item.userId === artist.id).slice(0, 4);
+  const reviews = reviewsFor(state, artist.id);
   return (
     <div className="grid gap-8">
       {artist.verificationStatus !== "approved" ? <p className="border border-line bg-white px-4 py-3 text-sm">Public status: {verificationLabel(artist.verificationStatus)}. {artist.verificationNote}</p> : null}
@@ -457,6 +458,25 @@ export function ArtistOverview() {
           <h2 className="mb-3 font-display text-2xl">Activity</h2>
           <ul className="text-sm text-mute">{activity.map((item) => <li key={item.id} className="border-b border-line py-2">{item.text}</li>)}</ul>
         </div>
+      </section>
+      <section>
+        <h2 className="mb-3 font-display text-2xl">Reviews</h2>
+        <p className="mb-4 text-sm text-mute">{artist.rating.toFixed(1)} from {artist.reviewCount} published {artist.reviewCount === 1 ? "review" : "reviews"}. Customers can rate you after a completed sitting.</p>
+        {reviews.length ? (
+          <ul className="grid gap-3">
+            {reviews.slice(0, 4).map((review) => {
+              const customer = state.customers.find((item) => item.id === review.customerId);
+              return (
+                <li key={review.id} className="border border-line bg-white p-4">
+                  <Rating value={review.rating} />
+                  <p className="mt-2 font-medium">{review.title}</p>
+                  <p className="mt-1 text-sm leading-6 text-mute">{review.body}</p>
+                  <p className="mt-2 text-xs text-mute">{customer?.name} · {formatDate(review.createdAt)}</p>
+                </li>
+              );
+            })}
+          </ul>
+        ) : <p className="text-sm text-mute">No published reviews yet.</p>}
       </section>
     </div>
   );

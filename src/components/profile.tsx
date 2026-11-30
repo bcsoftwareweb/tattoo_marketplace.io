@@ -7,6 +7,7 @@ import { hasVerifiedDesignOwnership } from "@/lib/design-ownership";
 import { formatDate, formatDuration, formatTime, money, weekdayName } from "@/lib/format";
 import { portfolioFor, reviewsFor, servicesFor } from "@/lib/selectors";
 import { verificationLabel } from "@/lib/status";
+import { ArtistVisitReviews } from "@/components/reviews";
 import { Button, DesignOwnershipBadge, frame, Photo, Rating } from "@/components/ui";
 
 export function ArtistProfile({ slug }: { slug: string }) {
@@ -164,6 +165,9 @@ export function ArtistProfile({ slug }: { slug: string }) {
       <section className="bg-white py-14">
         <div className={frame}>
           <h2 className="font-display text-3xl">Reviews</h2>
+          <div className="mt-6">
+            <ArtistVisitReviews artistId={artist.id} />
+          </div>
           <ul className="mt-6 grid gap-4 md:grid-cols-2">
             {reviews.map((review) => {
               const customer = state.customers.find((item) => item.id === review.customerId);

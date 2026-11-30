@@ -4,6 +4,7 @@ import { DashboardShell, RequireRole } from "@/components/chrome";
 
 const items = [
   { href: "/customer/bookings", label: "Bookings" },
+  { href: "/customer/reviews", label: "Reviews" },
   { href: "/customer/messages", label: "Messages" },
   { href: "/customer/favorites", label: "Favorites" },
   { href: "/customer/posts", label: "Posts" },
