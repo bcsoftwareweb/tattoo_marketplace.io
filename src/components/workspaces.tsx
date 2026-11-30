@@ -623,7 +623,7 @@ function CancellationRules() {
     }}>
       <div>
         <h2 className="font-display text-2xl">Cancellation rules</h2>
-        <p className="mt-2 text-sm text-mute">Customers need 24 or 48 hours' notice. Enough notice refunds the deposit. You decide what happens when they cancel later.</p>
+        <p className="mt-2 text-sm text-mute">Customers need 24 or 48 hours of notice. Enough notice refunds the deposit. You decide what happens when they cancel later.</p>
       </div>
       <Field label="Notice">
         <SelectInput value={noticeHours} onChange={(event) => setNoticeHours(event.target.value === "24" ? "24" : "48")}>
