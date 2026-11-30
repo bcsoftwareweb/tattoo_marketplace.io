@@ -51,12 +51,12 @@ export function BookingCards({ bookings, role, empty, pageSize }: { bookings: Bo
 export function BookingScreen({ role }: { role: Role }) {
   const params = useSearchParams();
   const id = params.get("id") ?? "";
-  const { state, session, act } = useDemo();
+  const { state, session, act, toast } = useDemo();
   const booking = state.bookings.find((item) => item.id === id);
   if (!session || !booking) return <Empty title="Booking not found" body="That appointment is not on this account." />;
   const owns = (role === "customer" && booking.customerId === session.userId) || (role === "artist" && booking.artistId === session.userId) || role === "admin";
   if (!owns) return <Empty title="Outside this account" body="This account cannot open that booking." />;
-  return <BookingBody role={role} booking={booking} onAct={(action) => { act(booking.id, action); }} />;
+  return <BookingBody role={role} booking={booking} onAct={(action) => { const error = act(booking.id, action); if (!error) toast("Booking updated."); }} />;
 }
 
 function BookingBody({ role, booking, onAct }: { role: Role; booking: Booking; onAct: (action: BookingAction) => void }) {

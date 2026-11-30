@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { DEMO_ACCOUNTS, accountBlock, accountForRole, authenticate } from "@/lib/auth";
 import type { BookingAction } from "@/lib/booking";
 import {
@@ -160,16 +160,21 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     setToasts((current) => [...current, { id: uid("toast"), text: block }]);
   }, [ready, session, state]);
 
+  const dismissToast = useCallback((id: string) => {
+    setToasts((current) => current.filter((item) => item.id !== id));
+  }, []);
+
   const api = useMemo<DemoContextValue>(() => {
     const toast = (text: string) => setToasts((current) => [...current, { id: uid("toast"), text }]);
     const actor = (): Actor | null => (session ? { role: session.role, userId: session.userId } : null);
     const now = () => new Date().toISOString();
-    const commit = (result: { state: DemoState; error?: string; id?: string }, _success?: string) => {
+    const commit = (result: { state: DemoState; error?: string; id?: string }, success?: string) => {
       if (result.error) {
         toast(result.error);
         return result.error;
       }
       setState(result.state);
+      if (success) toast(success);
       return null;
     };
 
@@ -179,7 +184,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       ready,
       toasts,
       toast,
-      dismissToast: (id) => setToasts((current) => current.filter((item) => item.id !== id)),
+      dismissToast,
       login: (email, password) => {
         const result = authenticate(email, password);
         if (result.ok) {
@@ -237,6 +242,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         const fresh = createSeed();
         setState(fresh);
         saveLocalAccounts([]);
+        toast("Demo data reset to the original sample.");
         void clearCommunityVideos().catch((reason: unknown) => {
           toast(reason instanceof Error ? `Demo videos could not be cleared: ${reason.message}` : "Demo videos could not be cleared.");
         });
@@ -318,6 +324,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         const result = sendHireRequest(state, draft, who, now());
         if (result.error) return { error: result.error };
         setState(result.state);
+        toast("Hire request sent.");
         return { id: result.id };
       },
       respondToHire: (requestId, response) => {
@@ -353,6 +360,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         const result = createBookingRequest(state, draft, who, now());
         if (result.error) return { error: result.error };
         setState(result.state);
+        toast("Request sent.");
         return { id: result.id };
       },
       act: (bookingId, action) => {
@@ -453,6 +461,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         const result = createSocialPost(state, draft, who, now());
         if (result.error) return { error: result.error };
         setState(result.state);
+        toast("Post published.");
         return { id: result.id };
       },
       removePost: (postId) => {
@@ -478,24 +487,29 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         return commit(addPostComment(state, postId, body, who, now()), "Comment added.");
       },
     };
-  }, [ready, session, state, toasts]);
+  }, [dismissToast, ready, session, state, toasts]);
 
   return (
     <DemoContext.Provider value={api}>
       {children}
       <div className="pointer-events-none fixed inset-x-0 bottom-4 z-[80] flex flex-col items-center gap-2 px-4">
         {toasts.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className="pointer-events-auto max-w-md bg-ink px-4 py-3 text-left text-sm text-white"
-            onClick={() => setToasts((current) => current.filter((toast) => toast.id !== item.id))}
-          >
-            {item.text}
-          </button>
+          <ToastNotice key={item.id} id={item.id} text={item.text} onDismiss={dismissToast} />
         ))}
       </div>
     </DemoContext.Provider>
+  );
+}
+
+function ToastNotice({ id, text, onDismiss }: { id: string; text: string; onDismiss: (id: string) => void }) {
+  useEffect(() => {
+    const timer = window.setTimeout(() => onDismiss(id), 4000);
+    return () => window.clearTimeout(timer);
+  }, [id, onDismiss]);
+  return (
+    <button type="button" className="pointer-events-auto max-w-md bg-ink px-4 py-3 text-left text-sm text-white" onClick={() => onDismiss(id)}>
+      {text}
+    </button>
   );
 }
 
