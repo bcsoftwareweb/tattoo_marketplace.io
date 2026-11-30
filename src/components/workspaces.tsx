@@ -598,27 +598,46 @@ export function ArtistPortfolio() {
   const [claimStatement, setClaimStatement] = useState("");
   const [claimEvidenceUrl, setClaimEvidenceUrl] = useState("");
   const [claimAttested, setClaimAttested] = useState(false);
+  const [sheet, setSheet] = useState<"work" | "flash">("work");
+  const [price, setPrice] = useState("");
   if (!artist) return null;
-  const items = portfolioFor(state, artist.id);
+  const items = portfolioFor(state, artist.id).filter((item) => (sheet === "flash" ? item.kind === "flash" : item.kind !== "flash"));
+  const flashCategory = state.categories.find((item) => item.name === "Traditional flash")?.name ?? state.categories[0]?.name ?? "";
   return (
     <div className="grid gap-6">
-      <PageHeader eyebrow="Artist" title="Portfolio" description="Manage the tattoo work shown in your Discover portfolio gallery and public artist profile." />
-      <form className="grid gap-3 border border-line bg-white p-4 md:grid-cols-2" onSubmit={(event) => {
+      <PageHeader eyebrow="Artist" title="Portfolio" description="Work is healed and custom tattooing. Flash is a design you offer as drawn, with its own price." />
+      <Tabs
+        tabs={[{ id: "work", label: "Work" }, { id: "flash", label: "Flash" }]}
+        value={sheet}
+        onChange={(id) => {
+          const next = id === "flash" ? "flash" : "work";
+          setSheet(next);
+          setTitle("");
+          setDescription("");
+          setImage("");
+          setPrice("");
+          if (next === "flash") setCategory(flashCategory);
+        }}
+      />
+      <form key={sheet} className="grid gap-3 border border-line bg-white p-4 md:grid-cols-2" onSubmit={(event) => {
         event.preventDefault();
-        const error = addPortfolioItem({ title, description, category, styleId, image });
-        if (!error) { setTitle(""); setDescription(""); setImage(""); }
+        const error = addPortfolioItem(sheet === "flash"
+          ? { title, description, category, styleId, image, kind: "flash", price: Number(price), available: true }
+          : { title, description, category, styleId, image, kind: "work" });
+        if (!error) { setTitle(""); setDescription(""); setImage(""); setPrice(""); }
       }}>
         <Field label="Title"><TextInput value={title} onChange={(event) => setTitle(event.target.value)} required /></Field>
         <Field label="Category"><SelectInput value={category} onChange={(event) => setCategory(event.target.value)}>{state.categories.map((item) => <option key={item.id}>{item.name}</option>)}</SelectInput></Field>
         <Field label="Style"><SelectInput value={styleId} onChange={(event) => setStyleId(event.target.value)}>{state.styles.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</SelectInput></Field>
-        <label className="text-sm">Image<input className="mt-2 block" type="file" accept="image/*" required={!image} onChange={async (event) => {
+        {sheet === "flash" ? <Field label="Price"><TextInput type="number" min={20} max={5000} step={1} value={price} onChange={(event) => setPrice(event.target.value)} required /></Field> : null}
+        <label className="text-sm">Image<input key={sheet} className="mt-2 block" type="file" accept="image/*" required={!image} onChange={async (event) => {
           const file = event.target.files?.[0];
           if (!file) return;
           try { setImage(await readImageFile(file, 900)); } catch (reason) { toast(reason instanceof Error ? reason.message : "Could not read that image."); }
         }} /></label>
         <div className="md:col-span-2"><Field label="Description"><Area value={description} onChange={(event) => setDescription(event.target.value)} required /></Field></div>
         {image ? <Photo src={image} alt="Preview" className="h-32 w-24" /> : null}
-        <div className="md:col-span-2"><Button type="submit">Add piece</Button></div>
+        <div className="md:col-span-2"><Button type="submit">{sheet === "flash" ? "Add flash" : "Add piece"}</Button></div>
       </form>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((item) => {
@@ -632,7 +651,7 @@ export function ArtistPortfolio() {
             </div>
             <div className="p-3">
               <h2 className="font-medium">{item.title}</h2>
-              <p className="mt-1 text-xs text-mute">{item.category}</p>
+              <p className="mt-1 text-xs text-mute">{item.category}{item.kind === "flash" ? ` · ${money(item.price ?? 0)} · ${item.available === false ? "Taken" : "Available"}` : ""}</p>
               {claim?.status === "pending" ? <p className="mt-2 text-xs uppercase tracking-wide text-mute">Ownership claim pending admin review</p> : null}
               {claim?.status === "rejected" ? (
                 <p className="mt-2 text-sm text-mute">Claim not approved{claim.reviewerNote ? `: ${claim.reviewerNote}` : "."}</p>
@@ -643,8 +662,9 @@ export function ArtistPortfolio() {
                   <Button type="button" onClick={() => { editPortfolio(item.id, { description: editDescription }); setEditing(null); }}>Save description</Button>
                 </div>
               ) : <p className="mt-2 text-sm text-mute">{item.description}</p>}
-              <div className="mt-3 flex gap-2">
+              <div className="mt-3 flex flex-wrap gap-2">
                 <Button type="button" variant="secondary" onClick={() => { setEditing(item.id); setEditDescription(item.description); }}>Edit</Button>
+                {item.kind === "flash" ? <Button type="button" variant="secondary" onClick={() => editPortfolio(item.id, { available: item.available === false })}>{item.available === false ? "Mark available" : "Mark taken"}</Button> : null}
                 <Button type="button" variant="ghost" onClick={() => removePortfolio(item.id)}>Delete</Button>
               </div>
               {canRequestOwnership ? (
@@ -695,6 +715,7 @@ export function ArtistPortfolio() {
           );
         })}
       </div>
+      {!items.length ? <p className="text-sm text-mute">{sheet === "flash" ? "No flash designs yet." : "No portfolio pieces yet."}</p> : null}
     </div>
   );
 }

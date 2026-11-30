@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { useDemo } from "@/context/demo-context";
 import { hasVerifiedDesignOwnership } from "@/lib/design-ownership";
 import { formatDate, formatDuration, formatTime, money, weekdayName } from "@/lib/format";
@@ -9,11 +10,12 @@ import { portfolioFor, reviewsFor, servicesFor } from "@/lib/selectors";
 import { verificationLabel } from "@/lib/status";
 import { ArtistReport } from "@/components/artist-report";
 import { ArtistVisitReviews } from "@/components/reviews";
-import { Button, DesignOwnershipBadge, frame, Photo, Rating } from "@/components/ui";
+import { Button, DesignOwnershipBadge, frame, Photo, Rating, Tabs } from "@/components/ui";
 
 export function ArtistProfile({ slug }: { slug: string }) {
   const { state, session, favorite, openThread, toast } = useDemo();
   const router = useRouter();
+  const [sheet, setSheet] = useState<"work" | "flash">("work");
   const artist = state.artists.find((item) => item.slug === slug);
   if (!artist) {
     return <div className={`${frame} py-20`}><h1 className="font-display text-4xl">Artist not found</h1><p className="mt-3 text-sm text-mute">That profile is not in the index.</p></div>;
@@ -128,21 +130,25 @@ export function ArtistProfile({ slug }: { slug: string }) {
       <section className="border-y border-line bg-white py-14">
         <div className={frame}>
           <h2 className="font-display text-3xl">Portfolio</h2>
+          <div className="mt-6">
+            <Tabs tabs={[{ id: "work", label: "Work" }, { id: "flash", label: "Flash" }]} value={sheet} onChange={(id) => setSheet(id === "flash" ? "flash" : "work")} />
+          </div>
           <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
-            {portfolio.map((item) => (
+            {portfolio.filter((item) => (sheet === "flash" ? item.kind === "flash" : item.kind !== "flash")).map((item) => (
               <figure key={item.id} className="min-w-0">
                 <div className="relative">
                   <Photo src={item.image} alt={item.title} className="aspect-[4/5] w-full" />
                   {hasVerifiedDesignOwnership(state, item.id) ? <span className="absolute left-2 top-2"><DesignOwnershipBadge artistName={artist.name} /></span> : null}
+                  {item.kind === "flash" ? <span className="absolute right-2 top-2 bg-white px-2 py-1 text-[0.68rem] uppercase tracking-[0.14em]">{item.available === false ? "Taken" : "Available"}</span> : null}
                 </div>
                 <figcaption className="mt-3">
                   <p className="text-sm font-medium sm:text-base">{item.title}</p>
-                  <p className="mt-1 text-sm text-mute">{item.category} · {item.description}</p>
+                  <p className="mt-1 text-sm text-mute">{item.kind === "flash" && item.price != null ? `${money(item.price)} · ` : ""}{item.category} · {item.description}</p>
                 </figcaption>
               </figure>
             ))}
           </div>
-          {!portfolio.length ? <p className="mt-4 text-sm text-mute">No portfolio pieces yet.</p> : null}
+          {!portfolio.some((item) => (sheet === "flash" ? item.kind === "flash" : item.kind !== "flash")) ? <p className="mt-4 text-sm text-mute">{sheet === "flash" ? "No flash designs yet." : "No portfolio pieces yet."}</p> : null}
         </div>
       </section>
 

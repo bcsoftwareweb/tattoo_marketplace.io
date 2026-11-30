@@ -251,7 +251,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       addPortfolioItem: (input) => {
         const who = actor();
         if (!who) return "Sign in again.";
-        return commit(addPortfolio(state, who.userId, input, who, now()), "Portfolio piece added.");
+        return commit(addPortfolio(state, who.userId, input, who, now()), input.kind === "flash" ? "Flash design added." : "Portfolio piece added.");
       },
       editPortfolio: (id, patch) => {
         const who = actor();

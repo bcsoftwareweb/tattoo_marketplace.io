@@ -258,6 +258,11 @@ export function updateArtistShops(state: DemoState, artistId: string, shopIds: s
   };
 }
 
+function flashPriceError(price: number | undefined) {
+  if (price == null || !Number.isFinite(price) || price < 20 || price > 5000) return "Set a flash price between $20 and $5,000.";
+  return null;
+}
+
 export function addPortfolio(
   state: DemoState,
   artistId: string,
@@ -268,7 +273,22 @@ export function addPortfolio(
   if (actor.role !== "artist" || actor.userId !== artistId) return fail(state, "You can only edit your own portfolio.");
   if (!input.image || !input.title.trim() || !input.description.trim()) return fail(state, "Add an image, title, and description.");
   if (!state.categories.some((category) => category.name === input.category)) return fail(state, "Choose a category.");
-  const item: PortfolioItem = { ...input, id: uid("pf"), artistId, title: input.title.trim(), description: input.description.trim(), createdAt: now };
+  const kind = input.kind === "flash" ? "flash" : "work";
+  if (kind === "flash") {
+    const priceError = flashPriceError(input.price);
+    if (priceError) return fail(state, priceError);
+  }
+  const item: PortfolioItem = {
+    ...input,
+    id: uid("pf"),
+    artistId,
+    title: input.title.trim(),
+    description: input.description.trim(),
+    createdAt: now,
+    kind,
+    price: kind === "flash" ? Math.round(input.price ?? 0) : undefined,
+    available: kind === "flash" ? input.available !== false : undefined,
+  };
   return { state: { ...state, portfolio: [item, ...state.portfolio] }, id: item.id };
 }
 
@@ -277,6 +297,16 @@ export function updatePortfolio(state: DemoState, id: string, patch: Partial<Por
   if (!item) return fail(state, "Portfolio piece not found.");
   if (actor.role !== "artist" || actor.userId !== item.artistId) return fail(state, "You can only edit your own portfolio.");
   const next = { ...item, ...patch, id: item.id, artistId: item.artistId, createdAt: item.createdAt };
+  next.kind = next.kind === "flash" ? "flash" : "work";
+  if (next.kind === "flash") {
+    const priceError = flashPriceError(next.price);
+    if (priceError) return fail(state, priceError);
+    next.price = Math.round(next.price ?? 0);
+    next.available = next.available !== false;
+  } else {
+    next.price = undefined;
+    next.available = undefined;
+  }
   if (!next.title.trim() || !next.description.trim()) return fail(state, "Title and description are required.");
   if (
     latestDesignOwnershipRequest(state, id)?.status === "approved" &&

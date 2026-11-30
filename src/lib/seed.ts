@@ -25,7 +25,7 @@ import type {
 const COMMISSION = 12;
 
 // Raise this whenever demo data or persisted state schemas change, so browsers with saved data pick them up.
-export const SEED_VERSION = 9;
+export const SEED_VERSION = 11;
 
 export const ADMIN_PROFILE = {
   id: "avery-quinn",
@@ -906,6 +906,38 @@ function portfolioFor(artist: Artist, offset: number): PortfolioItem[] {
     description,
     category,
     styleId: artist.styleIds[index % artist.styleIds.length],
+    kind: "work",
+  }));
+}
+
+const FLASH: Record<string, Array<[string, string, string, number, boolean]>> = {
+  "nova-reyes": [
+    ["Olive sprig", "Open flash for the inner arm, tattooed as drawn.", "Floral", 180, true],
+    ["Fine-line moth", "Small moth from the current sheet. Sternum or ankle.", "Fauna", 220, true],
+  ],
+  "finn-doyle": [
+    ["Panther head sheet", "Bold panther from this week's wall. One hour.", "Traditional flash", 160, true],
+    ["Swallow pair", "Matching swallows, tattooed as drawn.", "Traditional flash", 200, false],
+    ["Dagger banner", "Classic dagger and banner for the calf or forearm.", "Traditional flash", 180, true],
+  ],
+  "rosie-gallagher": [
+    ["Cherry pair", "Two cherries and leaves, ankle or wrist.", "Traditional flash", 150, true],
+    ["Pin-up card", "Monthly pin-up sheet. Placement is discussed before the stencil.", "Traditional flash", 320, true],
+  ],
+};
+
+function flashFor(artist: Artist, offset: number): PortfolioItem[] {
+  return (FLASH[artist.id] ?? []).map(([title, description, category, price, available], index) => ({
+    id: `pf-flash-${artist.id}-${index}`,
+    artistId: artist.id,
+    image: workAt(offset + 40 + index, 1100),
+    title,
+    description,
+    category,
+    styleId: artist.styleIds[index % artist.styleIds.length],
+    kind: "flash",
+    price,
+    available,
   }));
 }
 
@@ -1857,7 +1889,7 @@ function buildState(): DemoState {
     durationMinutes: booking.durationMinutes ?? appointmentDurationForService(booking.serviceId, services),
   }));
   const artists = alignCalendar(artistRecords, bookings);
-  const portfolio = artists.flatMap((artist, index) => portfolioFor(artist, index * 2));
+  const portfolio = artists.flatMap((artist, index) => [...portfolioFor(artist, index * 2), ...flashFor(artist, index * 2)]);
   const transactions = buildTransactions(bookings);
   const base: DemoState = {
     artists,

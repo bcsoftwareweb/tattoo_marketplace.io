@@ -82,6 +82,8 @@ export interface Service {
   customDesign: boolean;
 }
 
+export type PortfolioKind = "work" | "flash";
+
 export interface PortfolioItem {
   id: string;
   artistId: string;
@@ -91,6 +93,12 @@ export interface PortfolioItem {
   category: string;
   styleId: string;
   createdAt?: string;
+  /** Missing values are healed or custom work. Flash is a design offered as drawn. */
+  kind?: PortfolioKind;
+  /** Set price for a flash design. */
+  price?: number;
+  /** Flash stays on the wall until the artist marks it taken. */
+  available?: boolean;
 }
 
 export type DesignOwnershipStatus = "pending" | "approved" | "rejected";

@@ -1,4 +1,4 @@
-import type { BookingStatus, DemoState, Role } from "@/lib/types";
+import type { BookingStatus, DemoState, PortfolioItem, Role } from "@/lib/types";
 
 export function artistBySlug(state: DemoState, slug: string) {
   return state.artists.find((artist) => artist.slug === slug) ?? null;
@@ -16,6 +16,10 @@ export function servicesFor(state: DemoState, artistId: string) {
 
 export function portfolioFor(state: DemoState, artistId: string) {
   return state.portfolio.filter((item) => item.artistId === artistId);
+}
+
+export function isFlash(item: PortfolioItem) {
+  return item.kind === "flash";
 }
 
 export function reviewsFor(state: DemoState, artistId: string, includeHidden = false) {
