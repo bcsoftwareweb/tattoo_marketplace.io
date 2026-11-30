@@ -121,13 +121,18 @@ export function CustomerFavorites() {
         <div>
           <Button type="button" variant="secondary" onClick={() => setSelectedId(null)}>Back to saved artists</Button>
         </div>
-        <PageHeader eyebrow="Saved artists" title={selected.name} description={`${selected.neighborhood}. Write a review for a sitting you have already completed.`} />
+        <PageHeader eyebrow="Saved artists" title={selected.name} description={`${selected.neighborhood}. Write about a sitting, including one from before you joined.`} />
         {selectedVisits.length ? selectedVisits.map((booking) => (
           <div key={booking.id} className="border border-line bg-white p-4">
             <p className="mb-4 text-sm text-mute">{booking.serviceName} · {formatDate(booking.appointmentDate)}</p>
             <ReviewComposer bookingId={booking.id} />
           </div>
-        )) : <p className="text-sm text-mute">You can review {selected.name} after a completed sitting.</p>}
+        )) : (
+          <div className="grid gap-4">
+            <p className="text-sm text-mute">Write about a sitting with {selected.name}, including one from before you joined.</p>
+            <div><Button href={`/artists/${selected.slug}/review`}>Review {selected.name}</Button></div>
+          </div>
+        )}
       </div>
     );
   }
@@ -145,7 +150,7 @@ export function CustomerFavorites() {
                   <span><span className="block font-medium">{artist.name}</span><span className="text-sm text-mute">{artist.neighborhood}</span></span>
                 </button>
                 <div className="flex shrink-0 flex-wrap justify-end gap-2">
-                  <Button type="button" onClick={() => setSelectedId(artist.id)}>Review</Button>
+                  <Button href={`/artists/${artist.slug}/review`}>Review</Button>
                   <Button type="button" variant="secondary" onClick={() => favorite(artist.id)}>Remove</Button>
                 </div>
               </li>

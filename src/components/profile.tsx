@@ -10,14 +10,12 @@ import { formatDate, formatDuration, formatTime, money, weekdayName } from "@/li
 import { portfolioFor, reviewsFor, servicesFor } from "@/lib/selectors";
 import { verificationLabel } from "@/lib/status";
 import { ArtistReport } from "@/components/artist-report";
-import { ReviewComposer } from "@/components/reviews";
 import { Button, DesignOwnershipBadge, frame, Photo, Rating, SoldOutBadge, Tabs } from "@/components/ui";
 
 export function ArtistProfile({ slug }: { slug: string }) {
   const { state, session, favorite, openThread, toast } = useDemo();
   const router = useRouter();
   const [sheet, setSheet] = useState<"work" | "flash">("work");
-  const [reviewing, setReviewing] = useState(false);
   const artist = state.artists.find((item) => item.slug === slug);
   if (!artist) {
     return <div className={`${frame} py-20`}><h1 className="font-display text-4xl">Artist not found</h1><p className="mt-3 text-sm text-mute">That profile is not in the index.</p></div>;
@@ -31,11 +29,6 @@ export function ArtistProfile({ slug }: { slug: string }) {
   );
   const saved = session?.role === "customer" && (state.favorites[session.userId] ?? []).includes(artist.id);
   const listed = artist.verificationStatus === "approved";
-  const completedVisits = session?.role === "customer"
-    ? state.bookings
-        .filter((booking) => booking.customerId === session.userId && booking.artistId === artist.id && booking.status === "completed")
-        .sort((a, b) => (a.appointmentDate < b.appointmentDate ? 1 : -1))
-    : [];
 
   function message() {
     if (!session) {
@@ -52,18 +45,6 @@ export function ArtistProfile({ slug }: { slug: string }) {
       return;
     }
     router.push(`/customer/messages?thread=${result.id}`);
-  }
-
-  function review() {
-    if (!session) {
-      router.push(`/login?next=${encodeURIComponent(`/artists/${artist!.slug}`)}`);
-      return;
-    }
-    if (session.role !== "customer") {
-      toast("Sign in with a customer account to review an artist.");
-      return;
-    }
-    setReviewing((open) => !open);
   }
 
   function book() {
@@ -101,7 +82,7 @@ export function ArtistProfile({ slug }: { slug: string }) {
           <div className="mt-5 flex flex-wrap gap-3">
             <Button type="button" onClick={book} disabled={!listed}>Request appointment</Button>
             <Button type="button" variant="secondary" onClick={message} disabled={!listed}>Message artist</Button>
-            <Button type="button" variant="secondary" onClick={review} aria-expanded={reviewing}>Review</Button>
+            <Button href={`/artists/${artist.slug}/review`} variant="secondary">Review</Button>
             <Button type="button" variant="ghost" onClick={() => {
               if (!session || session.role !== "customer") {
                 router.push(`/login?next=${encodeURIComponent(`/artists/${artist.slug}`)}`);
@@ -110,16 +91,6 @@ export function ArtistProfile({ slug }: { slug: string }) {
               favorite(artist.id);
             }}>{saved ? "Saved" : "Save"}</Button>
           </div>
-          {reviewing && session?.role === "customer" ? (
-            <div className="mt-4 grid max-w-xl gap-5 border border-line bg-white p-4">
-              {completedVisits.length ? completedVisits.map((booking) => (
-                <div key={booking.id}>
-                  <p className="mb-3 text-sm text-mute">{booking.serviceName} · {formatDate(booking.appointmentDate)}</p>
-                  <ReviewComposer bookingId={booking.id} />
-                </div>
-              )) : <p className="text-sm text-mute">You can review {artist.name} after a completed sitting.</p>}
-            </div>
-          ) : null}
           <ArtistReport artistId={artist.id} artistName={artist.name} slug={artist.slug} />
           </div>
         </div>

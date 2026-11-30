@@ -772,7 +772,8 @@ export function setCustomerStatus(state: DemoState, customerId: string, status: 
 }
 
 export interface ReviewDraft {
-  bookingId: string;
+  bookingId?: string;
+  artistId?: string;
   rating: number;
   title: string;
   body: string;
@@ -782,17 +783,28 @@ export function submitArtistReview(state: DemoState, draft: ReviewDraft, actor: 
   if (actor.role !== "customer") return fail(state, "Sign in as a customer to review an artist.");
   const customer = state.customers.find((item) => item.id === actor.userId);
   if (!customer || customer.status !== "active") return fail(state, "This customer account cannot leave reviews.");
-  const booking = state.bookings.find((item) => item.id === draft.bookingId);
-  if (!booking || booking.customerId !== customer.id) return fail(state, "That visit is not on this account.");
-  if (booking.status !== "completed") return fail(state, "You can review an artist after the sitting is completed.");
-  const artist = artistOf(state, booking.artistId);
-  if (!artist) return fail(state, "Artist not found.");
   if (!Number.isInteger(draft.rating) || draft.rating < 1 || draft.rating > 5) return fail(state, "Choose a rating from 1 to 5.");
   const title = draft.title.trim();
   const body = draft.body.trim();
   if (title.length < 3 || title.length > 80) return fail(state, "Give the review a title between 3 and 80 characters.");
   if (body.length < 20 || body.length > 600) return fail(state, "Write at least a sentence about the sitting, up to 600 characters.");
-  const existing = state.reviews.find((review) => review.bookingId === booking.id);
+
+  let artist = draft.artistId ? artistOf(state, draft.artistId) : null;
+  let existing: Review | undefined;
+  let bookingId: string | undefined;
+  if (draft.bookingId) {
+    const booking = state.bookings.find((item) => item.id === draft.bookingId);
+    if (!booking || booking.customerId !== customer.id) return fail(state, "That visit is not on this account.");
+    artist = artistOf(state, booking.artistId);
+    if (booking.status !== "completed") return fail(state, "You can review an artist after the sitting is completed.");
+    existing = state.reviews.find((review) => review.bookingId === booking.id);
+    bookingId = booking.id;
+  } else if (artist) {
+    existing = state.reviews.find((review) => review.customerId === customer.id && review.artistId === artist!.id && !review.bookingId);
+  } else {
+    return fail(state, "Artist not found.");
+  }
+  if (!artist) return fail(state, "Artist not found.");
   if (existing && existing.customerId !== customer.id) return fail(state, "This visit already has a review.");
   if (existing?.status === "removed") return fail(state, "An administrator removed this review.");
 
@@ -802,7 +814,7 @@ export function submitArtistReview(state: DemoState, draft: ReviewDraft, actor: 
         id: uid("rev"),
         artistId: artist.id,
         customerId: customer.id,
-        bookingId: booking.id,
+        bookingId,
         rating: draft.rating,
         title,
         body,
@@ -824,7 +836,7 @@ export function submitArtistReview(state: DemoState, draft: ReviewDraft, actor: 
           role: "artist",
           title: existing ? `${customer.name} updated a review` : `New review from ${customer.name}`,
           body: `${draft.rating} stars · ${title}`,
-          href: bookingPath("artist", booking.id),
+          href: bookingId ? bookingPath("artist", bookingId) : `/artists/${artist.slug}`,
           read: false,
           createdAt: now,
           kind: "system",

@@ -97,4 +97,68 @@ describe("artist reviews", () => {
     const result = submitArtistReview(createSeed(), { ...draft, title: "Ok", body: "Too short." }, customer, now);
     expect(result.error).toBeTruthy();
   });
+
+  it("lets a customer review an artist they visited before joining", () => {
+    const state = createSeed();
+    const before = state.reviews.filter((review) => review.artistId === "amara-blake" && review.customerId === "maya-chen");
+    expect(before).toHaveLength(0);
+    const result = submitArtistReview(
+      state,
+      {
+        artistId: "amara-blake",
+        rating: 5,
+        title: "Before I joined",
+        body: "Amara tattooed a small floral on my wrist a year before I made an account.",
+      },
+      customer,
+      now,
+    );
+    expect(result.error).toBeUndefined();
+    const review = result.state.reviews.find((item) => item.id === result.id);
+    expect(review).toMatchObject({ artistId: "amara-blake", customerId: "maya-chen", bookingId: undefined, status: "published" });
+    const again = submitArtistReview(
+      result.state,
+      {
+        artistId: "amara-blake",
+        rating: 4,
+        title: "Still the wrist piece",
+        body: "The same sitting, with a clearer note about how the line healed.",
+      },
+      customer,
+      now,
+    );
+    expect(again.state.reviews.filter((item) => item.artistId === "amara-blake" && item.customerId === "maya-chen" && !item.bookingId)).toHaveLength(1);
+    expect(again.state.reviews.find((item) => item.id === review?.id)).toMatchObject({ rating: 4, title: "Still the wrist piece" });
+  });
+
+  it("does not republish a removed review from before the marketplace", () => {
+    const state = createSeed();
+    const created = submitArtistReview(
+      state,
+      {
+        artistId: "amara-blake",
+        rating: 5,
+        title: "Before I joined",
+        body: "Amara tattooed a small floral on my wrist a year before I made an account.",
+      },
+      customer,
+      now,
+    );
+    const removed = {
+      ...created.state,
+      reviews: created.state.reviews.map((review) => (review.id === created.id ? { ...review, status: "removed" as const } : review)),
+    };
+    const result = submitArtistReview(
+      removed,
+      {
+        artistId: "amara-blake",
+        rating: 5,
+        title: "Trying again",
+        body: "This should stay removed after an administrator takes it down.",
+      },
+      customer,
+      now,
+    );
+    expect(result.error).toContain("removed");
+  });
 });
