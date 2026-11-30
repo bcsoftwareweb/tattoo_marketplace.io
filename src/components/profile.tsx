@@ -71,9 +71,9 @@ export function ArtistProfile({ slug }: { slug: string }) {
           <p className="text-xs uppercase tracking-[0.18em] text-mute">{artist.neighborhood}, {artist.borough}</p>
           <h1 className="mt-2 font-express text-[clamp(2.5rem,4.5vw,4.5rem)] leading-[0.9]">{artist.name}</h1>
           <p className="mt-3 text-sm text-mute">{artist.studioName}</p>
-          <SocialLinkList socials={artist.socials} legacyInstagram={artist.instagram} />
           <div className="mt-3"><Rating value={artist.rating} count={artist.reviewCount} /></div>
           <p className="mt-4 max-w-xl text-sm leading-6">{artist.bio}</p>
+          <SocialLinkList socials={artist.socials} legacyInstagram={artist.instagram} />
           <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
             <div><dt className="text-mute">Experience</dt><dd>{artist.yearsExperience} years</dd></div>
             <div><dt className="text-mute">Styles</dt><dd>{styles.join(", ")}</dd></div>
