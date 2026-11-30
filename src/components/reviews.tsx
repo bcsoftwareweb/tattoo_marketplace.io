@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { useDemo } from "@/context/demo-context";
-import { formatDate } from "@/lib/format";
 import { Button, Field, Area, StarIcon, TextInput } from "@/components/ui";
 
 export function StarPicker({ value, onChange }: { value: number; onChange: (rating: number) => void }) {
@@ -77,31 +76,5 @@ export function ReviewComposer({ bookingId }: { bookingId: string }) {
         <Button type="submit" disabled={rating < 1}>{existing ? "Update review" : "Publish review"}</Button>
       </div>
     </form>
-  );
-}
-
-export function ArtistVisitReviews({ artistId }: { artistId: string }) {
-  const { state, session } = useDemo();
-  if (session?.role !== "customer") return null;
-  const visits = state.bookings
-    .filter((booking) => booking.customerId === session.userId && booking.artistId === artistId && booking.status === "completed")
-    .sort((a, b) => (a.appointmentDate < b.appointmentDate ? 1 : -1));
-  if (!visits.length) return null;
-
-  return (
-    <div className="mb-10 border border-line p-4">
-      <h3 className="font-display text-2xl">Your visits</h3>
-      <p className="mt-2 text-sm leading-6 text-mute">You can rate this artist because a sitting with them is complete.</p>
-      <div className="mt-5 grid gap-6">
-        {visits.map((booking) => (
-          <div key={booking.id}>
-            <p className="text-sm text-mute">{booking.serviceName} · {formatDate(booking.appointmentDate)}</p>
-            <div className="mt-3">
-              <ReviewComposer bookingId={booking.id} />
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
   );
 }
