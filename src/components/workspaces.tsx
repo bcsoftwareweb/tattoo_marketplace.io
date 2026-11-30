@@ -22,7 +22,7 @@ import { adminStats, artistFinance } from "@/lib/selectors";
 import { homeFor } from "@/lib/permissions";
 import { verificationLabel } from "@/lib/status";
 import type { Artist, BookingStatus, Category, Customer, Service, TattooShop, TattooStyle } from "@/lib/types";
-import { Button, DesignOwnershipBadge, Empty, Field, PageHeader, Photo, Rating, SelectInput, StatGrid, StatusPill, Tabs, TextInput, Area } from "@/components/ui";
+import { Button, DesignOwnershipBadge, Empty, Field, PageHeader, Photo, Rating, SelectInput, SoldOutBadge, StatGrid, StatusPill, Tabs, TextInput, Area } from "@/components/ui";
 
 function useSignedArtist() {
   const { state, session } = useDemo();
@@ -605,7 +605,7 @@ export function ArtistPortfolio() {
   const flashCategory = state.categories.find((item) => item.name === "Traditional flash")?.name ?? state.categories[0]?.name ?? "";
   return (
     <div className="grid gap-6">
-      <PageHeader eyebrow="Artist" title="Portfolio" description="Work is healed and custom tattooing. Flash is a design you offer as drawn, with its own price." />
+      <PageHeader eyebrow="Artist" title="Portfolio" description="Work is healed and custom tattooing. Flash is a design you offer as drawn, with its own price. Mark a design sold out to retire it." />
       <Tabs
         tabs={[{ id: "work", label: "Work" }, { id: "flash", label: "Flash" }]}
         value={sheet}
@@ -646,12 +646,13 @@ export function ArtistPortfolio() {
           return (
           <article key={item.id} className="border border-line bg-white">
             <div className="relative">
-              <Photo src={item.image} alt={item.title} className="aspect-[4/5] w-full" />
+              <Photo src={item.image} alt={item.title} className={`aspect-[4/5] w-full ${item.kind === "flash" && item.available === false ? "opacity-60" : ""}`} />
               {claim?.status === "approved" ? <span className="absolute left-2 top-2"><DesignOwnershipBadge artistName={artist.name} /></span> : null}
+              {item.kind === "flash" && item.available === false ? <span className="absolute right-2 top-2"><SoldOutBadge /></span> : null}
             </div>
             <div className="p-3">
               <h2 className="font-medium">{item.title}</h2>
-              <p className="mt-1 text-xs text-mute">{item.category}{item.kind === "flash" ? ` · ${money(item.price ?? 0)} · ${item.available === false ? "Taken" : "Available"}` : ""}</p>
+              <p className="mt-1 text-xs text-mute">{item.category}{item.kind === "flash" ? ` · ${money(item.price ?? 0)}${item.available === false ? " · Retired" : ""}` : ""}</p>
               {claim?.status === "pending" ? <p className="mt-2 text-xs uppercase tracking-wide text-mute">Ownership claim pending admin review</p> : null}
               {claim?.status === "rejected" ? (
                 <p className="mt-2 text-sm text-mute">Claim not approved{claim.reviewerNote ? `: ${claim.reviewerNote}` : "."}</p>
@@ -664,7 +665,7 @@ export function ArtistPortfolio() {
               ) : <p className="mt-2 text-sm text-mute">{item.description}</p>}
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button type="button" variant="secondary" onClick={() => { setEditing(item.id); setEditDescription(item.description); }}>Edit</Button>
-                {item.kind === "flash" ? <Button type="button" variant="secondary" onClick={() => editPortfolio(item.id, { available: item.available === false })}>{item.available === false ? "Mark available" : "Mark taken"}</Button> : null}
+                {item.kind === "flash" ? <Button type="button" variant="secondary" onClick={() => editPortfolio(item.id, { available: item.available === false })}>{item.available === false ? "Offer again" : "Mark sold out"}</Button> : null}
                 <Button type="button" variant="ghost" onClick={() => removePortfolio(item.id)}>Delete</Button>
               </div>
               {canRequestOwnership ? (

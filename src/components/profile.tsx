@@ -10,7 +10,7 @@ import { portfolioFor, reviewsFor, servicesFor } from "@/lib/selectors";
 import { verificationLabel } from "@/lib/status";
 import { ArtistReport } from "@/components/artist-report";
 import { ArtistVisitReviews } from "@/components/reviews";
-import { Button, DesignOwnershipBadge, frame, Photo, Rating, Tabs } from "@/components/ui";
+import { Button, DesignOwnershipBadge, frame, Photo, Rating, SoldOutBadge, Tabs } from "@/components/ui";
 
 export function ArtistProfile({ slug }: { slug: string }) {
   const { state, session, favorite, openThread, toast } = useDemo();
@@ -137,13 +137,13 @@ export function ArtistProfile({ slug }: { slug: string }) {
             {portfolio.filter((item) => (sheet === "flash" ? item.kind === "flash" : item.kind !== "flash")).map((item) => (
               <figure key={item.id} className="min-w-0">
                 <div className="relative">
-                  <Photo src={item.image} alt={item.title} className="aspect-[4/5] w-full" />
+                  <Photo src={item.image} alt={item.title} className={`aspect-[4/5] w-full ${item.kind === "flash" && item.available === false ? "opacity-60" : ""}`} />
                   {hasVerifiedDesignOwnership(state, item.id) ? <span className="absolute left-2 top-2"><DesignOwnershipBadge artistName={artist.name} /></span> : null}
-                  {item.kind === "flash" ? <span className="absolute right-2 top-2 bg-white px-2 py-1 text-[0.68rem] uppercase tracking-[0.14em]">{item.available === false ? "Taken" : "Available"}</span> : null}
+                  {item.kind === "flash" && item.available === false ? <span className="absolute right-2 top-2"><SoldOutBadge /></span> : null}
                 </div>
                 <figcaption className="mt-3">
                   <p className="text-sm font-medium sm:text-base">{item.title}</p>
-                  <p className="mt-1 text-sm text-mute">{item.kind === "flash" && item.price != null ? `${money(item.price)} · ` : ""}{item.category} · {item.description}</p>
+                  <p className="mt-1 text-sm text-mute">{item.kind === "flash" && item.price != null ? `${money(item.price)} · ` : ""}{item.kind === "flash" && item.available === false ? "Retired · " : ""}{item.category} · {item.description}</p>
                 </figcaption>
               </figure>
             ))}

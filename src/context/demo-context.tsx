@@ -256,7 +256,8 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       editPortfolio: (id, patch) => {
         const who = actor();
         if (!who) return "Sign in again.";
-        return commit(updatePortfolio(state, id, patch, who), "Portfolio updated.");
+        const message = patch.available === false ? "Flash marked sold out." : patch.available === true ? "Flash is available again." : "Portfolio updated.";
+        return commit(updatePortfolio(state, id, patch, who), message);
       },
       removePortfolio: (id) => {
         const who = actor();

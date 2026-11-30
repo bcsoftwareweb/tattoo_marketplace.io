@@ -22,6 +22,10 @@ export function isFlash(item: PortfolioItem) {
   return item.kind === "flash";
 }
 
+export function isFlashRetired(item: PortfolioItem) {
+  return isFlash(item) && item.available === false;
+}
+
 export function reviewsFor(state: DemoState, artistId: string, includeHidden = false) {
   return state.reviews.filter((review) => review.artistId === artistId && (includeHidden || review.status === "published"));
 }

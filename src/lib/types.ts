@@ -97,7 +97,7 @@ export interface PortfolioItem {
   kind?: PortfolioKind;
   /** Set price for a flash design. */
   price?: number;
-  /** Flash stays on the wall until the artist marks it taken. */
+  /** Flash stays offered until the artist marks it sold out, which retires the design. */
   available?: boolean;
 }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { artworkFeed } from "@/lib/artwork";
 import { addPortfolio, updatePortfolio } from "@/lib/mutations";
+import { isFlashRetired } from "@/lib/selectors";
 import { createSeed } from "@/lib/seed";
 
 const artist = { role: "artist" as const, userId: "nova-reyes" };
@@ -33,7 +34,11 @@ describe("flash portfolio", () => {
     expect(piece).toMatchObject({ kind: "flash", price: 140, available: true });
     expect(artworkFeed(added.state).some((item) => item.id === added.id)).toBe(false);
 
-    const taken = updatePortfolio(added.state, added.id!, { available: false }, artist);
-    expect(taken.state.portfolio.find((item) => item.id === added.id)?.available).toBe(false);
+    const retired = updatePortfolio(added.state, added.id!, { available: false }, artist);
+    const soldOut = retired.state.portfolio.find((item) => item.id === added.id);
+    expect(soldOut && isFlashRetired(soldOut)).toBe(true);
+    const restored = updatePortfolio(retired.state, added.id!, { available: true }, artist);
+    const offered = restored.state.portfolio.find((item) => item.id === added.id);
+    expect(offered && isFlashRetired(offered)).toBe(false);
   });
 });

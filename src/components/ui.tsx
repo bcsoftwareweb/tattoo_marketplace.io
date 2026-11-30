@@ -251,6 +251,14 @@ export function StatusPill({ status, role }: { status: BookingStatus; role?: Rol
   );
 }
 
+export function SoldOutBadge() {
+  return (
+    <span className="pointer-events-none inline-flex border border-white/40 bg-ink/90 px-2 py-1 text-[10px] font-medium uppercase tracking-[0.16em] text-white">
+      Sold out
+    </span>
+  );
+}
+
 export function DesignOwnershipBadge({ artistName }: { artistName: string }) {
   return (
     <span
