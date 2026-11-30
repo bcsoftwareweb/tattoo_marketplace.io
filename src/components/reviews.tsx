@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useDemo } from "@/context/demo-context";
-import type { Review } from "@/lib/types";
-import { Button, Field, Area, frame, StarIcon, TextInput } from "@/components/ui";
+import type { Artist, Review } from "@/lib/types";
+import { Button, Field, Area, frame, Photo, Rating, StarIcon, TextInput } from "@/components/ui";
 
 export function StarPicker({ value, onChange }: { value: number; onChange: (rating: number) => void }) {
   const [hover, setHover] = useState(0);
@@ -113,40 +113,65 @@ function ArtistReviewForm({ artistId, existing }: { artistId: string; existing: 
   );
 }
 
+function ArtistReviewIdentity({ artist, styleNames }: { artist: Artist; styleNames: string[] }) {
+  return (
+    <header className="bg-white">
+      <div className={`${frame} artist-intro`}>
+        <div className="artist-portrait">
+          <Photo src={artist.photo} alt={artist.name} className="block h-full w-full object-cover" />
+        </div>
+        <div className="artist-copy flex flex-col justify-center">
+          <p className="text-xs uppercase tracking-[0.18em] text-mute">{artist.neighborhood}, {artist.borough}</p>
+          <h1 className="mt-2 font-express text-[clamp(2.5rem,4.5vw,4.5rem)] leading-[0.9]">{artist.name}</h1>
+          <p className="mt-3 text-sm text-mute">{artist.studioName} · {artist.instagram}</p>
+          <div className="mt-3"><Rating value={artist.rating} count={artist.reviewCount} /></div>
+          <p className="mt-4 max-w-xl text-sm leading-6">{artist.bio}</p>
+          <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+            <div><dt className="text-mute">Experience</dt><dd>{artist.yearsExperience} years</dd></div>
+            <div><dt className="text-mute">Styles</dt><dd>{styleNames.join(", ")}</dd></div>
+            <div><dt className="text-mute">Specialties</dt><dd>{artist.specialties.join(", ")}</dd></div>
+          </dl>
+        </div>
+      </div>
+    </header>
+  );
+}
+
 export function ArtistReviewPage({ slug }: { slug: string }) {
   const { state, session } = useDemo();
   const artist = state.artists.find((item) => item.slug === slug);
   if (!artist) {
     return <div className={`${frame} py-16`}><h1 className="font-display text-4xl">Artist not found</h1></div>;
   }
-  if (!session || session.role !== "customer") {
-    return (
-      <div className={`${frame} max-w-2xl py-16`}>
-        <h1 className="font-display text-4xl">Sign in to review {artist.name}</h1>
-        <p className="mt-4 text-sm leading-6 text-mute">Reviews are written from a customer account.</p>
-        <div className="mt-6"><Button href={`/login?next=${encodeURIComponent(`/artists/${artist.slug}/review`)}`}>Customer sign in</Button></div>
-      </div>
-    );
-  }
-
-  const prior = state.reviews.find((review) => review.customerId === session.userId && review.artistId === artist.id && !review.bookingId) ?? null;
+  const styleNames = artist.styleIds.map((id) => state.styles.find((style) => style.id === id)?.name).filter((name): name is string => Boolean(name));
+  const customer = session?.role === "customer" ? session : null;
+  const prior = customer
+    ? state.reviews.find((review) => review.customerId === customer.userId && review.artistId === artist.id && !review.bookingId) ?? null
+    : null;
   const blocked = prior?.status === "removed";
 
   return (
-    <div className={`${frame} max-w-3xl py-16`}>
-      <p className="text-xs uppercase tracking-[0.18em] text-mute">{artist.neighborhood}</p>
-      <h1 className="mt-3 font-display text-4xl">Review {artist.name}</h1>
-      <p className="mt-4 max-w-xl text-sm leading-6 text-mute">Write about a sitting with {artist.name}. This includes work you had done before joining BLACKLINE.</p>
-      <div className="mt-8">
-        {blocked ? (
-          <p className="text-sm text-mute">An administrator removed this review.</p>
-        ) : (
-          <ArtistReviewForm artistId={artist.id} existing={prior} />
-        )}
-      </div>
-      <div className="mt-10">
-        <Button href={`/artists/${artist.slug}`} variant="secondary">Back to profile</Button>
-      </div>
-    </div>
+    <article>
+      <ArtistReviewIdentity artist={artist} styleNames={styleNames} />
+      <section className={`${frame} py-16`}>
+        <h2 className="font-display text-3xl">Review {artist.name}</h2>
+        <p className="mt-4 max-w-xl text-sm leading-6 text-mist">Write about a sitting with {artist.name}. This includes work you had done before joining BLACKLINE.</p>
+        <div className="mt-8">
+          {!customer ? (
+            <div className="max-w-xl">
+              <p className="text-sm leading-6 text-mist">Reviews are written from a customer account.</p>
+              <div className="mt-6"><Button href={`/login?next=${encodeURIComponent(`/artists/${artist.slug}/review`)}`}>Customer sign in</Button></div>
+            </div>
+          ) : blocked ? (
+            <p className="text-sm text-mist">An administrator removed this review.</p>
+          ) : (
+            <ArtistReviewForm artistId={artist.id} existing={prior} />
+          )}
+        </div>
+        <div className="mt-10">
+          <Button href={`/artists/${artist.slug}`} variant="secondary">Back to profile</Button>
+        </div>
+      </section>
+    </article>
   );
 }
