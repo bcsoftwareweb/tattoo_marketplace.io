@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BookingCards } from "@/components/booking-ui";
+import { ReviewComposer } from "@/components/reviews";
 import { MonthCalendar } from "@/components/calendar";
 import { CommunityMediaInput, type CommunityMediaSelection } from "@/components/community-media-input";
 import { FlashVideo } from "@/components/flash-video";
@@ -90,12 +91,7 @@ export function CustomerBookings() {
   };
   return (
     <div className="grid gap-6">
-      <PageHeader
-        eyebrow="Customer"
-        title="My bookings"
-        description="Open a booking to accept a proposal, pay the deposit, or cancel. Rate an artist from Write a review after the sitting is completed."
-        action={<Button href="/customer/reviews">Write a review</Button>}
-      />
+      <PageHeader eyebrow="Customer" title="My bookings" description="Open a booking to accept a proposal, pay the deposit, or cancel." />
       <Tabs tabs={[{ id: "upcoming", label: "Upcoming" }, { id: "pending", label: "Pending" }, { id: "completed", label: "Completed" }, { id: "closed", label: "Closed" }]} value={tab} onChange={setTab} />
       <BookingCards key={tab} bookings={groups[tab] ?? []} role="customer" empty="Nothing in this tab." pageSize={3} />
     </div>
@@ -106,24 +102,63 @@ export function CustomerFavorites() {
   const customer = useSignedCustomer();
   const { state, favorite } = useDemo();
   const [shown, setShown] = useState(3);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   if (!customer) return null;
-  const ids = state.favorites[customer.id] ?? [];
-  const artists = ids.map((id) => state.artists.find((artist) => artist.id === id)).filter(Boolean);
+  const savedIds = state.favorites[customer.id] ?? [];
+  const visitedIds = [...new Set(state.bookings.filter((booking) => booking.customerId === customer.id && booking.status === "completed").map((booking) => booking.artistId))];
+  const orderedIds = [...visitedIds, ...savedIds.filter((id) => !visitedIds.includes(id))];
+  const artists = orderedIds.map((id) => state.artists.find((artist) => artist.id === id)).filter((artist): artist is Artist => Boolean(artist));
+  const selected = selectedId ? artists.find((artist) => artist.id === selectedId) : null;
+  const selectedVisits = selected
+    ? state.bookings.filter((booking) => booking.customerId === customer.id && booking.artistId === selected.id && booking.status === "completed")
+    : [];
+
+  if (selected && selectedVisits.length) {
+    return (
+      <div className="grid gap-6">
+        <div>
+          <Button type="button" variant="secondary" onClick={() => setSelectedId(null)}>Back to saved artists</Button>
+        </div>
+        <PageHeader eyebrow="Saved artists" title={selected.name} description={`${selected.neighborhood}. Write a review for a sitting you have already completed.`} />
+        {selectedVisits.map((booking) => (
+          <div key={booking.id} className="border border-line bg-white p-4">
+            <p className="mb-4 text-sm text-mute">{booking.serviceName} · {formatDate(booking.appointmentDate)}</p>
+            <ReviewComposer bookingId={booking.id} />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
   return (
     <div className="grid gap-6">
-      <PageHeader eyebrow="Customer" title="Saved artists" />
+      <PageHeader eyebrow="Customer" title="Saved artists" description="Artists you have sat with are listed first. Choose a person to write the review." />
       {artists.length ? (
         <>
         <ul className="grid gap-3">
-          {artists.slice(0, shown).map((artist) => artist ? (
-            <li key={artist.id} className="flex items-center justify-between gap-3 border border-line bg-white p-3">
-              <Link href={`/artists/${artist.slug}`} className="flex items-center gap-3">
-                <Photo src={artist.photo} alt="" className="h-16 w-14" />
-                <span><span className="block font-medium">{artist.name}</span><span className="text-sm text-mute">{artist.neighborhood}</span></span>
-              </Link>
-              <Button type="button" variant="secondary" onClick={() => favorite(artist.id)}>Remove</Button>
-            </li>
-          ) : null)}
+          {artists.slice(0, shown).map((artist) => {
+            const visited = visitedIds.includes(artist.id);
+            const saved = savedIds.includes(artist.id);
+            return (
+              <li key={artist.id} className="flex items-center justify-between gap-3 border border-line bg-white p-3">
+                {visited ? (
+                  <button type="button" className="flex min-w-0 items-center gap-3 text-left" onClick={() => setSelectedId(artist.id)}>
+                    <Photo src={artist.photo} alt="" className="h-16 w-14" />
+                    <span><span className="block font-medium">{artist.name}</span><span className="text-sm text-mute">{artist.neighborhood}</span></span>
+                  </button>
+                ) : (
+                  <Link href={`/artists/${artist.slug}`} className="flex min-w-0 items-center gap-3">
+                    <Photo src={artist.photo} alt="" className="h-16 w-14" />
+                    <span><span className="block font-medium">{artist.name}</span><span className="text-sm text-mute">{artist.neighborhood}</span></span>
+                  </Link>
+                )}
+                <div className="flex shrink-0 flex-wrap justify-end gap-2">
+                  {visited ? <Button type="button" onClick={() => setSelectedId(artist.id)}>Review</Button> : null}
+                  {saved ? <Button type="button" variant="secondary" onClick={() => favorite(artist.id)}>Remove</Button> : null}
+                </div>
+              </li>
+            );
+          })}
         </ul>
         {shown < artists.length ? (
           <div>
@@ -131,7 +166,7 @@ export function CustomerFavorites() {
           </div>
         ) : null}
         </>
-      ) : <Empty title="No saved artists" body="Save an artist from their profile." action={<Button href="/artists">Browse artists</Button>} />}
+      ) : <Empty title="No saved artists" body="Save an artist from their profile. After a completed sitting, that artist can be reviewed from this list." action={<Button href="/artists">Browse artists</Button>} />}
     </div>
   );
 }

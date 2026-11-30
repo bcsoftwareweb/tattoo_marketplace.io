@@ -1,7 +1,5 @@
-import { CustomerReviews } from "@/components/reviews";
-
-export const metadata = { title: "Reviews" };
+import { redirect } from "next/navigation";
 
 export default function Page() {
-  return <CustomerReviews />;
+  redirect("/customer/favorites");
 }

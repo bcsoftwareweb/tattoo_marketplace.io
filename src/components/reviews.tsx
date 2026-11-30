@@ -1,10 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useDemo } from "@/context/demo-context";
 import { cn, formatDate } from "@/lib/format";
-import { Button, Empty, Field, PageHeader, Area, TextInput } from "@/components/ui";
+import { Button, Field, Area, TextInput } from "@/components/ui";
 
 export function StarPicker({ value, onChange }: { value: number; onChange: (rating: number) => void }) {
   return (
@@ -66,50 +65,6 @@ export function ReviewComposer({ bookingId }: { bookingId: string }) {
         <Button type="submit" disabled={rating < 1}>{existing ? "Update review" : "Publish review"}</Button>
       </div>
     </form>
-  );
-}
-
-export function CustomerReviews() {
-  const { state, session } = useDemo();
-  if (!session || session.role !== "customer") return null;
-  const visits = state.bookings
-    .filter((booking) => booking.customerId === session.userId && booking.status === "completed")
-    .sort((a, b) => (a.appointmentDate < b.appointmentDate ? 1 : -1));
-
-  return (
-    <div className="grid gap-6">
-      <PageHeader
-        eyebrow="Customer"
-        title="Reviews"
-        description="Rate an artist after a completed sitting. Each visit can have one review, and you can update it later."
-      />
-      {visits.length ? (
-        <ul className="grid gap-4">
-          {visits.map((booking) => {
-            const artist = state.artists.find((item) => item.id === booking.artistId);
-            return (
-              <li key={booking.id} className="grid gap-4 border border-line bg-white p-4">
-                <div>
-                  {artist ? (
-                    <Link href={`/artists/${artist.slug}`} className="font-medium underline">{artist.name}</Link>
-                  ) : (
-                    <p className="font-medium">Artist</p>
-                  )}
-                  <p className="mt-1 text-sm text-mute">{booking.serviceName} · {formatDate(booking.appointmentDate)}</p>
-                </div>
-                <ReviewComposer bookingId={booking.id} />
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <Empty
-          title="No completed sittings"
-          body="After an artist marks an appointment complete, you can rate them here."
-          action={<Button href="/customer/bookings">View bookings</Button>}
-        />
-      )}
-    </div>
   );
 }
 
