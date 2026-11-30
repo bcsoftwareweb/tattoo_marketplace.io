@@ -7,6 +7,7 @@ import { hasVerifiedDesignOwnership } from "@/lib/design-ownership";
 import { formatDate, formatDuration, formatTime, money, weekdayName } from "@/lib/format";
 import { portfolioFor, reviewsFor, servicesFor } from "@/lib/selectors";
 import { verificationLabel } from "@/lib/status";
+import { ArtistReport } from "@/components/artist-report";
 import { ArtistVisitReviews } from "@/components/reviews";
 import { Button, DesignOwnershipBadge, frame, Photo, Rating } from "@/components/ui";
 
@@ -87,6 +88,7 @@ export function ArtistProfile({ slug }: { slug: string }) {
               favorite(artist.id);
             }}>{saved ? "Saved" : "Save"}</Button>
           </div>
+          <ArtistReport artistId={artist.id} artistName={artist.name} slug={artist.slug} />
           </div>
         </div>
       </header>

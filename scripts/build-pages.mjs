@@ -20,10 +20,20 @@ const docsDir = path.join(root, "docs");
 // Next asks for segment payloads as one dotted filename
 // (`__next.!group.styles.__PAGE__.txt`). On Windows the exporter keeps the
 // backslashes, so those files land in nested folders and every prefetch 404s.
+// OneDrive reparse points report isDirectory() as false on a Dirent.
+function isDirectory(entry, full) {
+  if (entry.isDirectory()) return true;
+  try {
+    return fs.statSync(full).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
 function flattenSegmentFiles(dir) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
-    if (!entry.isDirectory()) continue;
+    if (!isDirectory(entry, full)) continue;
     if (entry.name.startsWith("__next.")) {
       writeFlatSegments(dir, full);
       continue;
@@ -75,7 +85,7 @@ async function copyTree(from, to, relative = "") {
     if (entryPath === path.join("_next", "static")) continue;
     const source = path.join(from, entry.name);
     const destination = path.join(to, entry.name);
-    if (entry.isDirectory()) {
+    if (isDirectory(entry, source)) {
       await copyTree(source, destination, entryPath);
     } else {
       await copyFileWithRetry(source, destination);
@@ -88,7 +98,7 @@ async function copyMissing(from, to) {
   for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
     const src = path.join(from, entry.name);
     const dest = path.join(to, entry.name);
-    if (entry.isDirectory()) {
+    if (isDirectory(entry, src)) {
       await copyMissing(src, dest);
       continue;
     }

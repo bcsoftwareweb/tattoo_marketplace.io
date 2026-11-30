@@ -27,7 +27,9 @@ import {
   setCustomerStatus,
   setReportStatus,
   setReviewStatus,
+  submitArtistReport,
   submitArtistReview,
+  suspendReportedArtist,
   setVerification,
   submitDesignOwnershipRequest,
   reviewDesignOwnershipRequest,
@@ -100,6 +102,8 @@ interface DemoContextValue {
   setCustomerAccess: (customerId: string, status: Customer["status"]) => string | null;
   moderateReview: (reviewId: string, status: DemoState["reviews"][number]["status"]) => string | null;
   submitReview: (draft: ReviewDraft) => string | null;
+  reportArtist: (artistId: string, reason: string) => string | null;
+  suspendReportedArtist: (reportId: string) => string | null;
   resolveReport: (reportId: string, status: DemoState["reports"][number]["status"]) => string | null;
   featureArtist: (artistId: string) => string | null;
   editStyle: (input: TattooStyle) => string | null;
@@ -389,10 +393,20 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         if (!who) return "Sign in as a customer to review an artist.";
         return commit(submitArtistReview(state, draft, who, now()), "Review saved.");
       },
+      reportArtist: (artistId, reason) => {
+        const who = actor();
+        if (!who) return "Sign in as a customer to report an artist.";
+        return commit(submitArtistReport(state, artistId, reason, who, now()), "Report sent to an administrator.");
+      },
       resolveReport: (reportId, status) => {
         const who = actor();
         if (!who) return "Sign in again.";
-        return commit(setReportStatus(state, reportId, status, who), "Report updated.");
+        return commit(setReportStatus(state, reportId, status, who, now()), status === "dismissed" ? "Report dismissed." : "Report marked reviewed.");
+      },
+      suspendReportedArtist: (reportId) => {
+        const who = actor();
+        if (!who) return "Sign in again.";
+        return commit(suspendReportedArtist(state, reportId, who, now()), "Artist suspended and report closed.");
       },
       featureArtist: (artistId) => {
         const who = actor();

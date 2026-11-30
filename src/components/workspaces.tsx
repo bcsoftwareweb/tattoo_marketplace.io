@@ -1289,7 +1289,7 @@ export function AdminFinance() {
 }
 
 export function AdminMarketplace() {
-  const { state, editStyle, removeStyle, editCategory, removeCategory, featureArtist, moderateReview, resolveReport, reviewDesignOwnershipClaim } = useDemo();
+  const { state, editStyle, removeStyle, editCategory, removeCategory, featureArtist, moderateReview, resolveReport, reviewDesignOwnershipClaim, suspendReportedArtist } = useDemo();
   const [style, setStyle] = useState<TattooStyle>({ id: "", name: "", slug: "", description: "", image: state.styles[0]?.image ?? "" });
   const [category, setCategory] = useState<Category>({ id: "", name: "", description: "" });
   const [ownershipNotes, setOwnershipNotes] = useState<Record<string, string>>({});
@@ -1381,18 +1381,27 @@ export function AdminMarketplace() {
       </section>
       <section>
         <h2 className="font-display text-2xl">Reports</h2>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-mute">Customer reports arrive here. Review the account, then dismiss the report, close it, or suspend the artist.</p>
         <ul className="mt-3 grid gap-3">
-          {state.reports.map((report) => (
-            <li key={report.id} className="border border-line bg-white p-4 text-sm">
-              <p className="font-medium">{report.targetLabel}</p>
-              <p className="mt-1 text-mute">{report.reason}</p>
-              <p className="mt-2 text-xs uppercase tracking-[0.14em]">{report.status}</p>
-              <div className="mt-3 flex gap-2">
-                <Button type="button" variant="secondary" onClick={() => resolveReport(report.id, "reviewed")}>Mark reviewed</Button>
-                <Button type="button" variant="ghost" onClick={() => resolveReport(report.id, "dismissed")}>Dismiss</Button>
-              </div>
-            </li>
-          ))}
+          {[...state.reports].sort((a, b) => Number(b.status === "open") - Number(a.status === "open") || (a.createdAt < b.createdAt ? 1 : -1)).map((report) => {
+            const reporter = state.customers.find((customer) => customer.id === report.reporterId);
+            const reportedArtist = report.type === "account" ? state.artists.find((artist) => artist.id === report.targetId) : null;
+            return (
+              <li key={report.id} className="border border-line bg-white p-4 text-sm">
+                <p className="font-medium">{report.targetLabel}</p>
+                <p className="mt-1 text-xs uppercase tracking-[0.14em] text-mute">{report.type} · {report.status} · {formatDate(report.createdAt)}</p>
+                <p className="mt-3 leading-6">{report.reason}</p>
+                <p className="mt-2 text-xs text-mute">From {reporter?.name ?? "a customer"}</p>
+                {reportedArtist ? <p className="mt-1 text-xs text-mute">Account status: {reportedArtist.verificationStatus}</p> : null}
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {report.type === "account" ? <Button href={`/admin/artists/detail?id=${report.targetId}`} variant="secondary">Open artist</Button> : null}
+                  {report.status === "open" && reportedArtist?.verificationStatus === "approved" ? <Button type="button" onClick={() => suspendReportedArtist(report.id)}>Suspend artist</Button> : null}
+                  {report.status === "open" ? <Button type="button" variant="secondary" onClick={() => resolveReport(report.id, "reviewed")}>Mark reviewed</Button> : null}
+                  {report.status === "open" ? <Button type="button" variant="ghost" onClick={() => resolveReport(report.id, "dismissed")}>Dismiss</Button> : null}
+                </div>
+              </li>
+            );
+          })}
         </ul>
       </section>
       <section>

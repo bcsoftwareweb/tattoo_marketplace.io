@@ -17,6 +17,7 @@ import type {
   PlatformSettings,
   PortfolioItem,
   ReferenceImage,
+  Report,
   Review,
   Service,
   SocialPost,
@@ -798,10 +799,84 @@ export function setReviewStatus(state: DemoState, reviewId: string, status: Demo
   };
 }
 
-export function setReportStatus(state: DemoState, reportId: string, status: DemoState["reports"][number]["status"], actor: Actor): Result {
+export function submitArtistReport(state: DemoState, artistId: string, reason: string, actor: Actor, now: string): Result {
+  if (actor.role !== "customer") return fail(state, "Sign in as a customer to report an artist.");
+  const customer = state.customers.find((item) => item.id === actor.userId);
+  if (!customer || customer.status !== "active") return fail(state, "This customer account cannot send reports.");
+  const artist = artistOf(state, artistId);
+  if (!artist) return fail(state, "Artist not found.");
+  const text = reason.trim();
+  if (text.length < 20 || text.length > 500) return fail(state, "Describe what happened in at least a sentence, up to 500 characters.");
+  const alreadyOpen = state.reports.some((report) => report.type === "account" && report.targetId === artist.id && report.reporterId === customer.id && report.status === "open");
+  if (alreadyOpen) return fail(state, "You already have an open report for this artist.");
+  const report: Report = {
+    id: uid("rpt"),
+    type: "account",
+    targetId: artist.id,
+    targetLabel: artist.name,
+    reporterId: customer.id,
+    reason: text,
+    status: "open",
+    createdAt: now,
+  };
+  return {
+    state: {
+      ...state,
+      reports: [report, ...state.reports],
+      notifications: [
+        {
+          id: uid("nt"),
+          userId: ADMIN_ID,
+          role: "admin",
+          title: `Artist report: ${artist.name}`,
+          body: `${customer.name} asked an administrator to review this artist.`,
+          href: "/admin/marketplace",
+          read: false,
+          createdAt: now,
+          kind: "system",
+        },
+        ...state.notifications,
+      ],
+      activity: [
+        { id: uid("act"), userId: customer.id, role: "customer", text: `Reported ${artist.name} to the administrators.`, createdAt: now },
+        { id: uid("act"), userId: ADMIN_ID, role: "admin", text: `${customer.name} reported ${artist.name}.`, createdAt: now },
+        ...state.activity,
+      ],
+    },
+    id: report.id,
+  };
+}
+
+export function setReportStatus(state: DemoState, reportId: string, status: DemoState["reports"][number]["status"], actor: Actor, now: string): Result {
   if (actor.role !== "admin") return fail(state, "Only an administrator can review reports.");
-  if (!state.reports.some((report) => report.id === reportId)) return fail(state, "Report not found.");
-  return { state: { ...state, reports: state.reports.map((report) => (report.id === reportId ? { ...report, status } : report)) } };
+  const report = state.reports.find((item) => item.id === reportId);
+  if (!report) return fail(state, "Report not found.");
+  if (report.status !== "open") return fail(state, "This report has already been closed.");
+  const verb = status === "dismissed" ? "Dismissed" : "Reviewed";
+  return {
+    state: {
+      ...state,
+      reports: state.reports.map((item) => (item.id === reportId ? { ...item, status } : item)),
+      activity: [{ id: uid("act"), userId: actor.userId, role: "admin", text: `${verb} the report about ${report.targetLabel}.`, createdAt: now }, ...state.activity],
+    },
+  };
+}
+
+export function suspendReportedArtist(state: DemoState, reportId: string, actor: Actor, now: string): Result {
+  if (actor.role !== "admin") return fail(state, "Only an administrator can act on a report.");
+  const report = state.reports.find((item) => item.id === reportId);
+  if (!report) return fail(state, "Report not found.");
+  if (report.status !== "open") return fail(state, "This report has already been closed.");
+  if (report.type !== "account") return fail(state, "Only an artist report can suspend an account.");
+  const suspended = setVerification(state, report.targetId, "suspended", "Suspended while a customer report is reviewed.", actor, now);
+  if (suspended.error) return suspended;
+  return {
+    state: {
+      ...suspended.state,
+      reports: suspended.state.reports.map((item) => (item.id === report.id ? { ...item, status: "reviewed" } : item)),
+      activity: [{ id: uid("act"), userId: actor.userId, role: "admin", text: `Suspended ${report.targetLabel} after a customer report.`, createdAt: now }, ...suspended.state.activity],
+    },
+  };
 }
 
 export function toggleFeatured(state: DemoState, artistId: string, actor: Actor): Result {
