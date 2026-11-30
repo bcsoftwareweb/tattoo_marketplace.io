@@ -253,7 +253,10 @@ export function StatusPill({ status, role }: { status: BookingStatus; role?: Rol
 
 export function SoldOutBadge() {
   return (
-    <span className="pointer-events-none inline-flex border border-white/40 bg-ink/90 px-2 py-1 text-[10px] font-medium uppercase tracking-[0.16em] text-white">
+    <span
+      className="pointer-events-none absolute inset-x-0 top-1/2 z-10 flex -translate-y-1/2 items-center justify-center py-2.5 text-[12px] font-semibold uppercase tracking-[0.34em] text-[#fff] shadow-[0_1px_0_rgba(0,0,0,0.25)]"
+      style={{ backgroundImage: "repeating-linear-gradient(-45deg, #d01212 0 10px, #9d0c0c 10px 20px)" }}
+    >
       Sold out
     </span>
   );

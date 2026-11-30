@@ -136,10 +136,10 @@ export function ArtistProfile({ slug }: { slug: string }) {
           <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
             {portfolio.filter((item) => (sheet === "flash" ? item.kind === "flash" : item.kind !== "flash")).map((item) => (
               <figure key={item.id} className="min-w-0">
-                <div className="relative">
+                <div className="relative overflow-hidden">
                   <Photo src={item.image} alt={item.title} className={`aspect-[4/5] w-full ${item.kind === "flash" && item.available === false ? "opacity-60" : ""}`} />
-                  {hasVerifiedDesignOwnership(state, item.id) ? <span className="absolute left-2 top-2"><DesignOwnershipBadge artistName={artist.name} /></span> : null}
-                  {item.kind === "flash" && item.available === false ? <span className="absolute right-2 top-2"><SoldOutBadge /></span> : null}
+                  {hasVerifiedDesignOwnership(state, item.id) ? <span className="absolute left-2 top-2 z-20"><DesignOwnershipBadge artistName={artist.name} /></span> : null}
+                  {item.kind === "flash" && item.available === false ? <SoldOutBadge /> : null}
                 </div>
                 <figcaption className="mt-3">
                   <p className="text-sm font-medium sm:text-base">{item.title}</p>

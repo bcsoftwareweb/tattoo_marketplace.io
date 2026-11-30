@@ -645,10 +645,10 @@ export function ArtistPortfolio() {
           const canRequestOwnership = !claim || claim.status === "rejected";
           return (
           <article key={item.id} className="border border-line bg-white">
-            <div className="relative">
+            <div className="relative overflow-hidden">
               <Photo src={item.image} alt={item.title} className={`aspect-[4/5] w-full ${item.kind === "flash" && item.available === false ? "opacity-60" : ""}`} />
-              {claim?.status === "approved" ? <span className="absolute left-2 top-2"><DesignOwnershipBadge artistName={artist.name} /></span> : null}
-              {item.kind === "flash" && item.available === false ? <span className="absolute right-2 top-2"><SoldOutBadge /></span> : null}
+              {claim?.status === "approved" ? <span className="absolute left-2 top-2 z-20"><DesignOwnershipBadge artistName={artist.name} /></span> : null}
+              {item.kind === "flash" && item.available === false ? <SoldOutBadge /> : null}
             </div>
             <div className="p-3">
               <h2 className="font-medium">{item.title}</h2>
