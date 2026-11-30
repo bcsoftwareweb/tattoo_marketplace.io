@@ -1,5 +1,6 @@
 import { transitionBooking, type BookingAction } from "@/lib/booking";
 import { cancellationPolicyError, cancellationPolicyFor } from "@/lib/cancellation";
+import { socialsError, socialsFor } from "@/lib/social";
 import { appointmentDurationForService, appointmentSlotsForDate } from "@/lib/availability";
 import { ADMIN_ID, BOROUGHS, DEMO_TODAY, TIME_SLOTS } from "@/lib/constants";
 import { deriveState } from "@/lib/derive";
@@ -227,6 +228,7 @@ export type ArtistPatch = Partial<
     | "styleIds"
     | "specialties"
     | "shopIds"
+    | "socials"
   >
 >;
 
@@ -249,7 +251,10 @@ export function updateArtistProfile(state: DemoState, artistId: string, patch: A
   }
   const specialties = next.specialties.map((item) => item.trim()).filter(Boolean).slice(0, 8);
   if (!specialties.length) return fail(state, "Add at least one specialty.");
-  const saved: Artist = { ...next, name: next.name.trim(), bio: next.bio.trim(), specialties };
+  const socials = socialsFor(next.socials, next.socials ? "" : next.instagram);
+  const socialError = socialsError(socials);
+  if (socialError) return fail(state, socialError);
+  const saved: Artist = { ...next, name: next.name.trim(), bio: next.bio.trim(), specialties, socials, instagram: socials.instagram };
   return {
     state: deriveState({ ...state, artists: state.artists.map((item) => (item.id === artistId ? saved : item)) }),
   };
@@ -563,17 +568,20 @@ export function updateWorkingHours(state: DemoState, artistId: string, hours: Ar
   };
 }
 
-export function updateCustomer(state: DemoState, customerId: string, patch: Partial<Pick<Customer, "name" | "phone" | "photo" | "borough" | "neighborhood" | "bio">>, actor: Actor): Result {
+export function updateCustomer(state: DemoState, customerId: string, patch: Partial<Pick<Customer, "name" | "phone" | "photo" | "borough" | "neighborhood" | "bio" | "socials">>, actor: Actor): Result {
   if (actor.role !== "customer" || actor.userId !== customerId) return fail(state, "You can only edit your own profile.");
   const customer = state.customers.find((item) => item.id === customerId);
   if (!customer) return fail(state, "Customer not found.");
   const next = { ...customer, ...patch };
   if (next.name.trim().length < 2) return fail(state, "Enter your name.");
   if (!BOROUGHS.includes(next.borough as (typeof BOROUGHS)[number])) return fail(state, "Choose a New York borough.");
+  const socials = socialsFor(next.socials);
+  const socialError = socialsError(socials);
+  if (socialError) return fail(state, socialError);
   return {
     state: {
       ...state,
-      customers: state.customers.map((item) => (item.id === customerId ? { ...next, name: next.name.trim(), bio: next.bio.trim() } : item)),
+      customers: state.customers.map((item) => (item.id === customerId ? { ...next, name: next.name.trim(), bio: next.bio.trim(), socials } : item)),
     },
   };
 }
@@ -1106,6 +1114,7 @@ export function submitArtistApplication(state: DemoState, input: ArtistApplicati
     availability: applicationCalendar(closed),
     joinedAt: now.slice(0, 10),
     instagram: handle,
+    socials: socialsFor({ instagram: handle }),
     shopIds: [],
     cancellation: cancellationPolicyFor(undefined),
   };

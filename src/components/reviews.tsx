@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useDemo } from "@/context/demo-context";
 import type { Artist, Review } from "@/lib/types";
+import { SocialLinkList } from "@/components/social-links";
 import { Button, Field, Area, frame, Photo, Rating, StarIcon, TextInput } from "@/components/ui";
 
 export function StarPicker({ value, onChange }: { value: number; onChange: (rating: number) => void }) {
@@ -123,7 +124,8 @@ function ArtistReviewIdentity({ artist, styleNames }: { artist: Artist; styleNam
         <div className="artist-copy flex flex-col justify-center">
           <p className="text-xs uppercase tracking-[0.18em] text-mute">{artist.neighborhood}, {artist.borough}</p>
           <h1 className="mt-2 font-express text-[clamp(2.5rem,4.5vw,4.5rem)] leading-[0.9]">{artist.name}</h1>
-          <p className="mt-3 text-sm text-mute">{artist.studioName} · {artist.instagram}</p>
+          <p className="mt-3 text-sm text-mute">{artist.studioName}</p>
+          <SocialLinkList socials={artist.socials} legacyInstagram={artist.instagram} />
           <div className="mt-3"><Rating value={artist.rating} count={artist.reviewCount} /></div>
           <p className="mt-4 max-w-xl text-sm leading-6">{artist.bio}</p>
           <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">

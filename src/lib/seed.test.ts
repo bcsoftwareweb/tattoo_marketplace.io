@@ -75,6 +75,23 @@ describe("saved data upgrade", () => {
     expect(artist?.availability.find((day) => day.date === booking.appointmentDate)?.status).toBe("open");
   });
 
+  it("fills blank social accounts from the sample profiles", () => {
+    const seed = createSeed();
+    const saved = {
+      ...seed,
+      artists: seed.artists.map((artist) => artist.id === "nova-reyes" ? { ...artist, socials: undefined } : artist),
+      customers: seed.customers.map((customer) => (
+        customer.id === "maya-chen"
+          ? { ...customer, socials: { instagram: "", tiktok: "", facebook: "", linkedin: "", x: "", youtube: "" } }
+          : customer
+      )),
+      seedVersion: SEED_VERSION - 1,
+    } as unknown as typeof seed;
+    const upgraded = upgradeState(saved);
+    expect(upgraded.artists.find((artist) => artist.id === "nova-reyes")?.socials.tiktok).toBe("@novareyes.ink");
+    expect(upgraded.customers.find((customer) => customer.id === "maya-chen")?.socials.instagram).toBe("@mayachen.design");
+  });
+
   it("leaves current data alone", () => {
     const current = createSeed();
     expect(upgradeState(current)).toBe(current);

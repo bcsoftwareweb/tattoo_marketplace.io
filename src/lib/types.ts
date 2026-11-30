@@ -126,6 +126,15 @@ export interface CancellationPolicy {
   guidelines: string;
 }
 
+export interface SocialProfiles {
+  instagram: string;
+  tiktok: string;
+  facebook: string;
+  linkedin: string;
+  x: string;
+  youtube: string;
+}
+
 export interface Artist {
   id: string;
   slug: string;
@@ -152,6 +161,7 @@ export interface Artist {
   availability: AvailabilityDay[];
   joinedAt: string;
   instagram: string;
+  socials: SocialProfiles;
   shopIds: string[];
   cancellation: CancellationPolicy;
 }
@@ -199,6 +209,7 @@ export interface Customer {
   bio: string;
   status: AccountStatus;
   joinedAt: string;
+  socials: SocialProfiles;
 }
 
 export interface Review {

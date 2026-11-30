@@ -92,7 +92,7 @@ interface DemoContextValue {
   removeService: (id: string) => string | null;
   toggleDay: (date: string) => string | null;
   saveHours: (hours: DemoState["artists"][number]["workingHours"]) => string | null;
-  saveCustomer: (patch: Partial<Pick<Customer, "name" | "phone" | "photo" | "borough" | "neighborhood" | "bio">>) => string | null;
+  saveCustomer: (patch: Partial<Pick<Customer, "name" | "phone" | "photo" | "borough" | "neighborhood" | "bio" | "socials">>) => string | null;
   favorite: (artistId: string) => string | null;
   openThread: (artistId: string) => { id?: string; error?: string };
   postMessage: (conversationId: string, body: string, attachment: { name: string; url: string } | null) => string | null;
@@ -221,6 +221,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
           neighborhood: "",
           photo: "",
           bio: "",
+          socials: { instagram: "", tiktok: "", facebook: "", linkedin: "", x: "", youtube: "" },
           status: "active",
           joinedAt: new Date().toISOString().slice(0, 10),
         };

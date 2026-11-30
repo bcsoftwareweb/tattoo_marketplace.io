@@ -1,4 +1,5 @@
 import { cancellationPolicyFor } from "@/lib/cancellation";
+import { socialsFor } from "@/lib/social";
 import type { DemoState } from "@/lib/types";
 
 export function deriveState(state: DemoState): DemoState {
@@ -24,9 +25,12 @@ export function deriveState(state: DemoState): DemoState {
     );
     const startingPrice = priced.length ? Math.min(...priced.map((service) => service.minPrice)) : artist.startingPrice;
     const featured = artist.verificationStatus === "approved" ? artist.featured : false;
+    const socials = socialsFor(artist.socials, artist.socials ? "" : artist.instagram);
     return {
       ...artist,
       shopIds: Array.isArray(artist.shopIds) ? artist.shopIds : [],
+      socials,
+      instagram: socials.instagram,
       cancellation: cancellationPolicyFor(artist.cancellation),
       rating,
       reviewCount: reviews.length,
@@ -34,5 +38,9 @@ export function deriveState(state: DemoState): DemoState {
       featured,
     };
   });
-  return { ...state, artists, posts, shops, hireRequests };
+  const customers = (Array.isArray(state.customers) ? state.customers : []).map((customer) => ({
+    ...customer,
+    socials: socialsFor(customer.socials),
+  }));
+  return { ...state, artists, customers, posts, shops, hireRequests };
 }

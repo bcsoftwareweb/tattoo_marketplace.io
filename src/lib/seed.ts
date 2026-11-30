@@ -4,6 +4,7 @@ import { balanceSplit, depositSplit } from "@/lib/money";
 import { deriveState } from "@/lib/derive";
 import { appointmentDurationForService, holdsAppointmentSlot } from "@/lib/availability";
 import { cancellationPolicyFor } from "@/lib/cancellation";
+import { socialsFor } from "@/lib/social";
 import type {
   Artist,
   AvailabilityDay,
@@ -26,7 +27,7 @@ import type {
 const COMMISSION = 12;
 
 // Raise this whenever demo data or persisted state schemas change, so browsers with saved data pick them up.
-export const SEED_VERSION = 12;
+export const SEED_VERSION = 16;
 
 export const ADMIN_PROFILE = {
   id: "avery-quinn",
@@ -758,6 +759,9 @@ function toArtist(input: ArtistInput): Artist {
     availability: availability(input.closed, input.booked, input.name.length),
     joinedAt: input.joinedAt,
     instagram: input.instagram,
+    socials: socialsFor(input.id === "nova-reyes"
+      ? { instagram: input.instagram, tiktok: "@novareyes.ink", facebook: "NovaReyesInk", linkedin: "in/nova-reyes" }
+      : { instagram: input.instagram }),
     shopIds: input.id === "nova-reyes" ? ["atelier-north"] : input.id === "sage-okonkwo" ? ["30th-avenue-studio"] : [],
     cancellation: cancellationFor(input.id),
   };
@@ -1037,7 +1041,7 @@ function buildCategories(): Category[] {
   }));
 }
 
-const CUSTOMERS: Customer[] = [
+const CUSTOMERS: Customer[] = ([
   {
     id: "maya-chen",
     name: "Maya Chen",
@@ -1110,7 +1114,10 @@ const CUSTOMERS: Customer[] = [
     status: "suspended",
     joinedAt: "2025-02-08",
   },
-];
+] satisfies Array<Omit<Customer, "socials">>).map((customer) => ({
+  ...customer,
+  socials: socialsFor(customer.id === "maya-chen" ? { instagram: "@mayachen.design", tiktok: "@mayachen" } : {}),
+}));
 
 const CUSTOMER_POSTS: SocialPost[] = [
   {
@@ -2045,9 +2052,13 @@ export function upgradeState(stored: DemoState): DemoState {
     durationMinutes: booking.durationMinutes ?? appointmentDurationForService(booking.serviceId, services),
   }));
   const seededArtists = new Map(seed.artists.map((artist) => [artist.id, artist]));
+  const seededCustomers = new Map(seed.customers.map((customer) => [customer.id, customer]));
   const artists = withMissing(stored.artists, seed.artists).map((artist) => ({
     ...artist,
     cancellation: artist.cancellation ?? seededArtists.get(artist.id)?.cancellation,
+    socials: socialsFor(Object.values(artist.socials ?? {}).some((value) => String(value).trim())
+      ? artist.socials
+      : seededArtists.get(artist.id)?.socials, artist.instagram),
     availability: artist.availability.map((day) => {
       const hasHeldAppointment = bookings.some(
         (booking) => booking.artistId === artist.id && booking.appointmentDate === day.date && holdsAppointmentSlot(booking),
@@ -2068,6 +2079,12 @@ export function upgradeState(stored: DemoState): DemoState {
       ...post,
       likes: post.likes ?? [],
       comments: post.comments ?? [],
+    })),
+    customers: stored.customers.map((customer) => ({
+      ...customer,
+      socials: socialsFor(Object.values(customer.socials ?? {}).some((value) => String(value).trim())
+        ? customer.socials
+        : seededCustomers.get(customer.id)?.socials),
     })),
     reviews: withMissing(stored.reviews, seed.reviews),
     transactions: withMissing(stored.transactions, seed.transactions),

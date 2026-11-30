@@ -5,6 +5,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BookingCards, MoveAppointment } from "@/components/booking-ui";
 import { ReviewComposer } from "@/components/reviews";
+import { SocialFields, SocialLinkList } from "@/components/social-links";
+import { socialsFor } from "@/lib/social";
 import { MonthCalendar } from "@/components/calendar";
 import { CommunityMediaInput, type CommunityMediaSelection } from "@/components/community-media-input";
 import { FlashVideo } from "@/components/flash-video";
@@ -299,6 +301,7 @@ export function CustomerProfile() {
       <Field label="Borough"><SelectInput value={form.borough} onChange={(event) => setForm({ ...form, borough: event.target.value })}>{BOROUGHS.map((item) => <option key={item}>{item}</option>)}</SelectInput></Field>
       <Field label="Neighborhood"><TextInput value={form.neighborhood} onChange={(event) => setForm({ ...form, neighborhood: event.target.value })} /></Field>
       <Field label="About"><Area value={form.bio} onChange={(event) => setForm({ ...form, bio: event.target.value })} /></Field>
+      <SocialFields value={socialsFor(form.socials)} onChange={(socials) => setForm({ ...form, socials })} />
       <p className="text-xs text-mute">Email cannot be changed here so sign-in keeps working.</p>
       <div className="flex flex-wrap gap-2">
         <Button type="submit">Save</Button>
@@ -544,6 +547,7 @@ export function ArtistProfileEditor() {
         <Field label="Phone"><TextInput value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} /></Field>
       </div>
       <Field label="Studio address"><TextInput value={form.studioAddress} onChange={(event) => setForm({ ...form, studioAddress: event.target.value })} /></Field>
+      <SocialFields value={socialsFor(form.socials, form.instagram)} onChange={(socials) => setForm({ ...form, socials, instagram: socials.instagram })} />
       <Field label="Years of experience"><TextInput inputMode="numeric" value={form.yearsExperience} onChange={(event) => setForm({ ...form, yearsExperience: Number(event.target.value) })} /></Field>
       <fieldset>
         <legend className="text-sm font-medium">Styles</legend>
@@ -1344,6 +1348,7 @@ export function AdminCustomerDetail() {
       <PageHeader eyebrow="Customer" title={customer.name} description={`${customer.email} · ${customer.neighborhood}, ${customer.borough}`} />
       <Photo src={customer.photo} alt="" className="h-28 w-28" />
       <p className="max-w-2xl text-sm leading-6">{customer.bio}</p>
+      <SocialLinkList socials={customer.socials} />
       <p className="text-sm">Status: {customer.status} · Phone {customer.phone}</p>
       <div className="flex gap-2">
         <Button type="button" variant="secondary" onClick={() => setCustomerAccess(customer.id, "suspended")}>Suspend</Button>
