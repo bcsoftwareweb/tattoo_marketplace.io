@@ -105,60 +105,49 @@ export function CustomerFavorites() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   if (!customer) return null;
   const savedIds = state.favorites[customer.id] ?? [];
-  const visitedIds = [...new Set(state.bookings.filter((booking) => booking.customerId === customer.id && booking.status === "completed").map((booking) => booking.artistId))];
-  const orderedIds = [...visitedIds, ...savedIds.filter((id) => !visitedIds.includes(id))];
+  const visitedIds = new Set(state.bookings.filter((booking) => booking.customerId === customer.id && booking.status === "completed").map((booking) => booking.artistId));
+  const orderedIds = [...savedIds.filter((id) => visitedIds.has(id)), ...savedIds.filter((id) => !visitedIds.has(id))];
   const artists = orderedIds.map((id) => state.artists.find((artist) => artist.id === id)).filter((artist): artist is Artist => Boolean(artist));
-  const selected = selectedId ? artists.find((artist) => artist.id === selectedId) : null;
+  const selected = selectedId ? state.artists.find((artist) => artist.id === selectedId) ?? null : null;
   const selectedVisits = selected
     ? state.bookings.filter((booking) => booking.customerId === customer.id && booking.artistId === selected.id && booking.status === "completed")
     : [];
 
-  if (selected && selectedVisits.length) {
+  if (selected && savedIds.includes(selected.id)) {
     return (
       <div className="grid gap-6">
         <div>
           <Button type="button" variant="secondary" onClick={() => setSelectedId(null)}>Back to saved artists</Button>
         </div>
         <PageHeader eyebrow="Saved artists" title={selected.name} description={`${selected.neighborhood}. Write a review for a sitting you have already completed.`} />
-        {selectedVisits.map((booking) => (
+        {selectedVisits.length ? selectedVisits.map((booking) => (
           <div key={booking.id} className="border border-line bg-white p-4">
             <p className="mb-4 text-sm text-mute">{booking.serviceName} · {formatDate(booking.appointmentDate)}</p>
             <ReviewComposer bookingId={booking.id} />
           </div>
-        ))}
+        )) : <p className="text-sm text-mute">You can review {selected.name} after a completed sitting.</p>}
       </div>
     );
   }
 
   return (
     <div className="grid gap-6">
-      <PageHeader eyebrow="Customer" title="Saved artists" description="Artists you have sat with are listed first. Choose a person to write the review." />
+      <PageHeader eyebrow="Customer" title="Saved artists" description="Choose a saved artist to write a review." />
       {artists.length ? (
         <>
         <ul className="grid gap-3">
-          {artists.slice(0, shown).map((artist) => {
-            const visited = visitedIds.includes(artist.id);
-            const saved = savedIds.includes(artist.id);
-            return (
+          {artists.slice(0, shown).map((artist) => (
               <li key={artist.id} className="flex items-center justify-between gap-3 border border-line bg-white p-3">
-                {visited ? (
-                  <button type="button" className="flex min-w-0 items-center gap-3 text-left" onClick={() => setSelectedId(artist.id)}>
-                    <Photo src={artist.photo} alt="" className="h-16 w-14" />
-                    <span><span className="block font-medium">{artist.name}</span><span className="text-sm text-mute">{artist.neighborhood}</span></span>
-                  </button>
-                ) : (
-                  <Link href={`/artists/${artist.slug}`} className="flex min-w-0 items-center gap-3">
-                    <Photo src={artist.photo} alt="" className="h-16 w-14" />
-                    <span><span className="block font-medium">{artist.name}</span><span className="text-sm text-mute">{artist.neighborhood}</span></span>
-                  </Link>
-                )}
+                <button type="button" className="flex min-w-0 items-center gap-3 text-left" onClick={() => setSelectedId(artist.id)}>
+                  <Photo src={artist.photo} alt="" className="h-16 w-14" />
+                  <span><span className="block font-medium">{artist.name}</span><span className="text-sm text-mute">{artist.neighborhood}</span></span>
+                </button>
                 <div className="flex shrink-0 flex-wrap justify-end gap-2">
-                  {visited ? <Button type="button" onClick={() => setSelectedId(artist.id)}>Review</Button> : null}
-                  {saved ? <Button type="button" variant="secondary" onClick={() => favorite(artist.id)}>Remove</Button> : null}
+                  <Button type="button" onClick={() => setSelectedId(artist.id)}>Review</Button>
+                  <Button type="button" variant="secondary" onClick={() => favorite(artist.id)}>Remove</Button>
                 </div>
               </li>
-            );
-          })}
+          ))}
         </ul>
         {shown < artists.length ? (
           <div>
