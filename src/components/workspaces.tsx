@@ -90,7 +90,12 @@ export function CustomerBookings() {
   };
   return (
     <div className="grid gap-6">
-      <PageHeader eyebrow="Customer" title="My bookings" description="Open a booking to accept a proposal, pay the deposit, or cancel. Completed sittings can be rated from Reviews." />
+      <PageHeader
+        eyebrow="Customer"
+        title="My bookings"
+        description="Open a booking to accept a proposal, pay the deposit, or cancel. Rate an artist from Write a review after the sitting is completed."
+        action={<Button href="/customer/reviews">Write a review</Button>}
+      />
       <Tabs tabs={[{ id: "upcoming", label: "Upcoming" }, { id: "pending", label: "Pending" }, { id: "completed", label: "Completed" }, { id: "closed", label: "Closed" }]} value={tab} onChange={setTab} />
       <BookingCards key={tab} bookings={groups[tab] ?? []} role="customer" empty="Nothing in this tab." pageSize={3} />
     </div>
