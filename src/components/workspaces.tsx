@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BookingCards } from "@/components/booking-ui";
+import { BookingCards, MoveAppointment } from "@/components/booking-ui";
 import { ReviewComposer } from "@/components/reviews";
 import { MonthCalendar } from "@/components/calendar";
 import { CommunityMediaInput, type CommunityMediaSelection } from "@/components/community-media-input";
@@ -11,6 +11,7 @@ import { FlashVideo } from "@/components/flash-video";
 import { RelativeTime } from "@/components/relative-time";
 import { useDemo } from "@/context/demo-context";
 import { appointmentSlotsForDate } from "@/lib/availability";
+import { canReschedule } from "@/lib/booking";
 import { BOROUGHS, PLACEMENTS, WEEKDAYS } from "@/lib/constants";
 import { latestDesignOwnershipRequest } from "@/lib/design-ownership";
 import { readImageFile } from "@/lib/files";
@@ -91,7 +92,7 @@ export function CustomerBookings() {
   };
   return (
     <div className="grid gap-6">
-      <PageHeader eyebrow="Customer" title="My bookings" description="Open a booking to accept a proposal, pay the deposit, or cancel." />
+      <PageHeader eyebrow="Customer" title="My bookings" description="Open a booking to move the time, accept a proposal, pay the deposit, or cancel." />
       <Tabs tabs={[{ id: "upcoming", label: "Upcoming" }, { id: "pending", label: "Pending" }, { id: "completed", label: "Completed" }, { id: "closed", label: "Closed" }]} value={tab} onChange={setTab} />
       <BookingCards key={tab} bookings={groups[tab] ?? []} role="customer" empty="Nothing in this tab." pageSize={3} />
     </div>
@@ -796,7 +797,7 @@ function ServiceFields({ value, onChange, styles }: { value: Omit<Service, "id" 
 
 export function ArtistCalendar() {
   const artist = useSignedArtist();
-  const { state, toggleDay, saveHours } = useDemo();
+  const { state, toggleDay, saveHours, act, toast } = useDemo();
   const [month, setMonth] = useState("2026-11");
   const [selected, setSelected] = useState("2026-11-18");
   const [hours, setHours] = useState(artist?.workingHours ?? []);
@@ -809,7 +810,7 @@ export function ArtistCalendar() {
   ]));
   return (
     <div className="grid gap-6">
-      <PageHeader eyebrow="Artist" title="Availability" description="Confirmed appointments reserve their time slots. Block a day to close all times on the public calendar." />
+      <PageHeader eyebrow="Artist" title="Availability" description="Confirmed appointments reserve their time slots. Move one to any open time, or block a day to close the public calendar." />
       <div className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
         <MonthCalendar
           month={month}
@@ -828,6 +829,19 @@ export function ArtistCalendar() {
         <div>
           <h2 className="font-display text-2xl">{formatDate(selected)}</h2>
           <BookingCards bookings={dayBookings} role="artist" empty="No appointments on this day." />
+          <div className="mt-4 grid gap-4">
+            {dayBookings.filter((booking) => booking.appointmentDate === selected && canReschedule(booking.status)).map((booking) => (
+              <div key={booking.id} className="border border-line bg-white p-4">
+                <MoveAppointment
+                  booking={booking}
+                  onAct={(action) => {
+                    const error = act(booking.id, action);
+                    if (!error) toast("Appointment moved.");
+                  }}
+                />
+              </div>
+            ))}
+          </div>
           <form className="mt-6 grid gap-2" onSubmit={(event) => { event.preventDefault(); saveHours(hours); }}>
             <h2 className="font-display text-2xl">Working hours</h2>
             {hours.map((day, index) => (
@@ -860,7 +874,7 @@ export function ArtistBookings() {
   };
   return (
     <div className="grid gap-6">
-      <PageHeader eyebrow="Artist" title="Bookings" description="Accept, propose a new time, or mark a confirmed sitting complete." />
+      <PageHeader eyebrow="Artist" title="Bookings" description="Accept a request, move an appointment to another open time, or mark a confirmed sitting complete." />
       <Tabs tabs={[{ id: "requests", label: "Requests" }, { id: "upcoming", label: "Upcoming" }, { id: "completed", label: "Completed" }, { id: "closed", label: "Closed" }]} value={tab} onChange={setTab} />
       <BookingCards bookings={groups[tab] ?? []} role="artist" empty="Nothing in this tab." />
     </div>

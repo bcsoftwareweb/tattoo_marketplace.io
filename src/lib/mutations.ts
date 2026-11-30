@@ -40,10 +40,11 @@ function artistOf(state: DemoState, id: string) {
   return state.artists.find((artist) => artist.id === id) ?? null;
 }
 
-export function slotsFor(state: DemoState, artistId: string, date: string, durationMinutes?: number) {
+export function slotsFor(state: DemoState, artistId: string, date: string, durationMinutes?: number, ignoreBookingId?: string) {
   const artist = artistOf(state, artistId);
   if (!artist) return [];
-  return appointmentSlotsForDate(artist, date, state.bookings, durationMinutes).available;
+  const bookings = ignoreBookingId ? state.bookings.filter((item) => item.id !== ignoreBookingId) : state.bookings;
+  return appointmentSlotsForDate(artist, date, bookings, durationMinutes).available;
 }
 
 function setDay(state: DemoState, artistId: string, date: string, status: "open" | "blocked" | "booked") {
@@ -65,7 +66,7 @@ export function applyBookingAction(state: DemoState, bookingId: string, action: 
   if (!booking) return fail(state, "Booking not found.");
   const result = transitionBooking(booking, action, actor, state.settings, state.transactions, now);
   if (!result.ok) return fail(state, result.error);
-  const requestedSlot = action.type === "propose"
+  const requestedSlot = action.type === "propose" || action.type === "reschedule"
     ? { date: action.date, time: action.time }
     : action.type === "customer_accept"
       ? { date: booking.proposedDate ?? booking.appointmentDate, time: booking.proposedTime ?? booking.appointmentTime }
@@ -73,8 +74,11 @@ export function applyBookingAction(state: DemoState, bookingId: string, action: 
         ? { date: booking.appointmentDate, time: booking.appointmentTime }
         : null;
   const durationMinutes = booking.durationMinutes ?? appointmentDurationForService(booking.serviceId, state.services);
-  if (requestedSlot && !slotsFor(state, booking.artistId, requestedSlot.date, durationMinutes).includes(requestedSlot.time as (typeof TIME_SLOTS)[number])) {
-    return fail(state, "That appointment time is no longer available. Ask the artist to choose another time.");
+  const availability = action.type === "reschedule"
+    ? { ...state, bookings: state.bookings.filter((item) => item.id !== bookingId) }
+    : state;
+  if (requestedSlot && !slotsFor(availability, booking.artistId, requestedSlot.date, durationMinutes).includes(requestedSlot.time as (typeof TIME_SLOTS)[number])) {
+    return fail(state, action.type === "reschedule" ? "That time is not open." : "That appointment time is no longer available. Ask the artist to choose another time.");
   }
   const next: DemoState = {
     ...state,

@@ -1,4 +1,5 @@
 import { ADMIN_ID, DEMO_TODAY, TIME_SLOTS } from "@/lib/constants";
+import { formatDate, formatTime } from "@/lib/format";
 import { balanceSplit, depositSplit } from "@/lib/money";
 import { bookingPath } from "@/lib/permissions";
 import type {
@@ -19,6 +20,7 @@ export type BookingAction =
   | { type: "customer_decline"; note: string }
   | { type: "pay_deposit" }
   | { type: "cancel"; note: string }
+  | { type: "reschedule"; date: string; time: string; note: string }
   | { type: "complete" }
   | { type: "dispute"; note: string }
   | { type: "refund"; note: string };
@@ -65,6 +67,18 @@ function stamp(booking: Booking, status: BookingStatus, note: string, actor: Act
     updatedAt: now,
     history: [...booking.history, { at: now, status, note, actor }],
   };
+}
+
+const MOVABLE: BookingStatus[] = [
+  "pending",
+  "artist_proposed_changes",
+  "awaiting_customer_confirmation",
+  "awaiting_deposit",
+  "confirmed",
+];
+
+export function canReschedule(status: BookingStatus) {
+  return MOVABLE.includes(status);
 }
 
 function notice(role: Notice["role"], userId: string, title: string, body: string, bookingId: string, kind: Notice["kind"]): Notice {
@@ -284,6 +298,41 @@ export function transitionBooking(
       activity: [
         { userId: booking.customerId, role: "customer", text: `Cancelled ${booking.serviceName}.`, createdAt: now },
         { userId: booking.artistId, role: "artist", text: `${booking.serviceName} was cancelled.`, createdAt: now },
+      ],
+    };
+  }
+
+  if (action.type === "reschedule") {
+    const artistMoving = isArtist(actor, booking);
+    const customerMoving = isCustomer(actor, booking);
+    if (!artistMoving && !customerMoving) return fail("Only the customer or the booked artist can move this appointment.");
+    if (!canReschedule(booking.status)) return fail("This appointment can no longer be moved.");
+    if (!DATE_PATTERN.test(action.date) || action.date < DEMO_TODAY) return fail("Choose a future date.");
+    if (!TIME_SLOTS.includes(action.time as (typeof TIME_SLOTS)[number])) return fail("Choose a valid time.");
+    if (action.date === booking.appointmentDate && action.time === booking.appointmentTime) {
+      return fail("Choose a different time.");
+    }
+    const when = `${formatDate(action.date)} at ${formatTime(action.time)}`;
+    const note = action.note.trim() || `Moved to ${when}.`;
+    const mover = artistMoving ? "artist" : "customer";
+    return {
+      ok: true,
+      booking: {
+        ...stamp(booking, booking.status, note, mover, now),
+        appointmentDate: action.date,
+        appointmentTime: action.time,
+        proposedDate: null,
+        proposedTime: null,
+      },
+      transactions: [],
+      notifications: [
+        artistMoving
+          ? notice("customer", booking.customerId, "Appointment moved", `${booking.serviceName} is now ${when}.`, booking.id, "booking")
+          : notice("artist", booking.artistId, "Appointment moved", `${booking.serviceName} is now ${when}.`, booking.id, "booking"),
+      ],
+      activity: [
+        { userId: artistMoving ? booking.artistId : booking.customerId, role: mover, text: `Moved ${booking.serviceName} to ${when}.`, createdAt: now },
+        { userId: artistMoving ? booking.customerId : booking.artistId, role: artistMoving ? "customer" : "artist", text: `${booking.serviceName} moved to ${when}.`, createdAt: now },
       ],
     };
   }

@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useDemo } from "@/context/demo-context";
-import type { BookingAction } from "@/lib/booking";
+import { canReschedule, type BookingAction } from "@/lib/booking";
 import { formatDate, formatDateTime, formatTime, money } from "@/lib/format";
 import { quoteSplit } from "@/lib/money";
 import { bookingPath } from "@/lib/permissions";
@@ -56,7 +56,7 @@ export function BookingScreen({ role }: { role: Role }) {
   if (!session || !booking) return <Empty title="Booking not found" body="That appointment is not on this account." />;
   const owns = (role === "customer" && booking.customerId === session.userId) || (role === "artist" && booking.artistId === session.userId) || role === "admin";
   if (!owns) return <Empty title="Outside this account" body="This account cannot open that booking." />;
-  return <BookingBody role={role} booking={booking} onAct={(action) => { const error = act(booking.id, action); if (!error) toast("Booking updated."); }} />;
+  return <BookingBody role={role} booking={booking} onAct={(action) => { const error = act(booking.id, action); if (!error) toast(action.type === "reschedule" ? "Appointment moved." : "Booking updated."); }} />;
 }
 
 function BookingBody({ role, booking, onAct }: { role: Role; booking: Booking; onAct: (action: BookingAction) => void }) {
@@ -157,6 +157,7 @@ function BookingBody({ role, booking, onAct }: { role: Role; booking: Booking; o
             </form>
           ) : null}
           {role === "artist" && booking.status === "confirmed" ? <Button type="button" onClick={() => onAct({ type: "complete" })}>Mark completed</Button> : null}
+          {(role === "artist" || role === "customer") && canReschedule(booking.status) ? <MoveAppointment booking={booking} onAct={onAct} /> : null}
           {role === "artist" && booking.status === "awaiting_deposit" ? (
             <Button
               type="button"
@@ -205,6 +206,37 @@ function BookingBody({ role, booking, onAct }: { role: Role; booking: Booking; o
         </aside>
       </div>
     </div>
+  );
+}
+
+export function MoveAppointment({ booking, onAct }: { booking: Booking; onAct: (action: BookingAction) => void }) {
+  const { state } = useDemo();
+  const [date, setDate] = useState(booking.appointmentDate);
+  const [time, setTime] = useState(booking.appointmentTime);
+  const [note, setNote] = useState("");
+  useEffect(() => {
+    setDate(booking.appointmentDate);
+    setTime(booking.appointmentTime);
+  }, [booking.appointmentDate, booking.appointmentTime]);
+  const slots = slotsFor(state, booking.artistId, date, booking.durationMinutes, booking.id);
+  const timeValue = slots.some((slot) => slot === time) ? time : slots[0] ?? "";
+
+  return (
+    <form className="grid gap-3 border-t border-line pt-4" onSubmit={(event) => event.preventDefault()}>
+      <div>
+        <h3 className="font-medium">{booking.serviceName}</h3>
+        <p className="mt-1 text-sm text-mute">Currently {formatDate(booking.appointmentDate)} · {formatTime(booking.appointmentTime)}. Move it to any open time.</p>
+      </div>
+      <Field label="New date"><TextInput type="date" value={date} min="2026-11-10" onChange={(event) => setDate(event.target.value)} /></Field>
+      <Field label="New time">
+        <SelectInput value={timeValue} onChange={(event) => setTime(event.target.value)}>
+          {slots.map((slot) => <option key={slot} value={slot}>{formatTime(slot)}</option>)}
+        </SelectInput>
+      </Field>
+      {slots.length ? null : <p className="text-sm text-mute">No open times that day.</p>}
+      <Field label="Note for the other person"><Area value={note} onChange={(event) => setNote(event.target.value)} /></Field>
+      <Button type="button" disabled={!timeValue} onClick={() => onAct({ type: "reschedule", date, time: timeValue, note })}>Move appointment</Button>
+    </form>
   );
 }
 

@@ -146,6 +146,84 @@ describe("booking transitions", () => {
     expect(slotsFor(cancelled.state, artistId, date, booking.durationMinutes)).toContain(time);
   });
 
+  it("lets either person move an active appointment, and keeps the sitting in the same status", () => {
+    const state = createSeed();
+    const booking = state.bookings.find((item) => item.id === "bk-maya-nova");
+    const tess = state.bookings.find((item) => item.artistId === "tess-callahan" && item.status === "confirmed");
+    if (!booking || !tess) throw new Error("Expected confirmed appointments for Nova and Tess.");
+    const nextTime = slotsFor(state, booking.artistId, booking.appointmentDate, booking.durationMinutes, booking.id)
+      .find((slot) => slot !== booking.appointmentTime);
+    const tessTime = slotsFor(state, tess.artistId, tess.appointmentDate, tess.durationMinutes, tess.id)
+      .find((slot) => slot !== tess.appointmentTime);
+    if (!nextTime || !tessTime) throw new Error("Expected another open time.");
+
+    const moved = applyBookingAction(
+      state,
+      booking.id,
+      { type: "reschedule", date: booking.appointmentDate, time: nextTime, note: "" },
+      artist,
+      now,
+    );
+    expect(moved.error).toBeUndefined();
+    expect(moved.state.bookings.find((item) => item.id === booking.id)).toMatchObject({
+      status: "confirmed",
+      appointmentTime: nextTime,
+      proposedDate: null,
+    });
+    expect(slotsFor(moved.state, booking.artistId, booking.appointmentDate, booking.durationMinutes)).not.toContain(nextTime);
+    expect(slotsFor(moved.state, booking.artistId, booking.appointmentDate, booking.durationMinutes)).toContain(booking.appointmentTime);
+    expect(moved.state.notifications.some((item) => item.userId === booking.customerId && item.title === "Appointment moved")).toBe(true);
+
+    const restored = applyBookingAction(
+      moved.state,
+      booking.id,
+      { type: "reschedule", date: booking.appointmentDate, time: booking.appointmentTime, note: "Back to the first hour." },
+      customer,
+      now,
+    );
+    expect(restored.error).toBeUndefined();
+    expect(restored.state.bookings.find((item) => item.id === booking.id)?.appointmentTime).toBe(booking.appointmentTime);
+    expect(restored.state.notifications.some((item) => item.userId === booking.artistId && item.title === "Appointment moved")).toBe(true);
+
+    const otherArtist = applyBookingAction(
+      state,
+      tess.id,
+      { type: "reschedule", date: tess.appointmentDate, time: tessTime, note: "Shop day moved." },
+      { role: "artist", userId: tess.artistId },
+      now,
+    );
+    expect(otherArtist.error).toBeUndefined();
+    expect(otherArtist.state.bookings.find((item) => item.id === tess.id)?.appointmentTime).toBe(tessTime);
+
+    const stranger = applyBookingAction(
+      state,
+      booking.id,
+      { type: "reschedule", date: booking.appointmentDate, time: nextTime, note: "" },
+      { role: "artist", userId: tess.artistId },
+      now,
+    );
+    expect(stranger.error).toMatch(/booked artist/);
+
+    const blocked = applyBookingAction(
+      { ...state, bookings: [...state.bookings, { ...booking, id: "bk-blocker", appointmentTime: nextTime }] },
+      booking.id,
+      { type: "reschedule", date: booking.appointmentDate, time: nextTime, note: "" },
+      artist,
+      now,
+    );
+    expect(blocked.error).toBe("That time is not open.");
+
+    const finished = transitionBooking(
+      pending({ status: "completed", quote: 400, deposit: 120 }),
+      { type: "reschedule", date: "2026-11-21", time: "11:00", note: "" },
+      artist,
+      settings,
+      [],
+      now,
+    );
+    expect(finished.ok).toBe(false);
+  });
+
   it("refunds only after money exists", () => {
     const confirmed = pending({ status: "confirmed", quote: 400, deposit: 120, history: [] });
     const early = transitionBooking(confirmed, { type: "refund", note: "Too soon." }, admin, settings, [], now);
