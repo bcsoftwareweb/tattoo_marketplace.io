@@ -501,13 +501,43 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
+const TOAST_HOLD_MS = 1500;
+const TOAST_FADE_MS = 400;
+
 function ToastNotice({ id, text, onDismiss }: { id: string; text: string; onDismiss: (id: string) => void }) {
+  const [shown, setShown] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+
   useEffect(() => {
-    const timer = window.setTimeout(() => onDismiss(id), 4000);
+    const enter = window.setTimeout(() => setShown(true), 30);
+    return () => window.clearTimeout(enter);
+  }, []);
+
+  useEffect(() => {
+    if (leaving) return;
+    const timer = window.setTimeout(() => setLeaving(true), TOAST_HOLD_MS);
     return () => window.clearTimeout(timer);
-  }, [id, onDismiss]);
+  }, [leaving]);
+
+  useEffect(() => {
+    if (!leaving) return;
+    const timer = window.setTimeout(() => onDismiss(id), TOAST_FADE_MS);
+    return () => window.clearTimeout(timer);
+  }, [id, leaving, onDismiss]);
+
+  const visible = shown && !leaving;
   return (
-    <button type="button" className="pointer-events-auto max-w-md bg-ink px-4 py-3 text-left text-sm text-white" onClick={() => onDismiss(id)}>
+    <button
+      type="button"
+      className="max-w-md bg-ink px-4 py-3 text-left text-sm text-white"
+      style={{
+        opacity: visible ? 1 : 0,
+        transform: visible ? "translateY(0)" : "translateY(8px)",
+        transition: `opacity ${TOAST_FADE_MS}ms ease-in-out, transform ${TOAST_FADE_MS}ms ease-in-out`,
+        pointerEvents: visible ? "auto" : "none",
+      }}
+      onClick={() => setLeaving(true)}
+    >
       {text}
     </button>
   );
