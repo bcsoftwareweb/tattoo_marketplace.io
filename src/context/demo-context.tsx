@@ -164,13 +164,12 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     const toast = (text: string) => setToasts((current) => [...current, { id: uid("toast"), text }]);
     const actor = (): Actor | null => (session ? { role: session.role, userId: session.userId } : null);
     const now = () => new Date().toISOString();
-    const commit = (result: { state: DemoState; error?: string; id?: string }, success?: string) => {
+    const commit = (result: { state: DemoState; error?: string; id?: string }, _success?: string) => {
       if (result.error) {
         toast(result.error);
         return result.error;
       }
       setState(result.state);
-      if (success) toast(success);
       return null;
     };
 
@@ -238,7 +237,6 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         const fresh = createSeed();
         setState(fresh);
         saveLocalAccounts([]);
-        toast("Demo data reset to the original sample.");
         void clearCommunityVideos().catch((reason: unknown) => {
           toast(reason instanceof Error ? `Demo videos could not be cleared: ${reason.message}` : "Demo videos could not be cleared.");
         });
@@ -320,7 +318,6 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         const result = sendHireRequest(state, draft, who, now());
         if (result.error) return { error: result.error };
         setState(result.state);
-        toast("Hire request sent.");
         return { id: result.id };
       },
       respondToHire: (requestId, response) => {
@@ -356,7 +353,6 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         const result = createBookingRequest(state, draft, who, now());
         if (result.error) return { error: result.error };
         setState(result.state);
-        toast("Request sent.");
         return { id: result.id };
       },
       act: (bookingId, action) => {
@@ -457,7 +453,6 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         const result = createSocialPost(state, draft, who, now());
         if (result.error) return { error: result.error };
         setState(result.state);
-        toast("Post published.");
         return { id: result.id };
       },
       removePost: (postId) => {
