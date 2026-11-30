@@ -2,23 +2,33 @@
 
 import { useEffect, useState } from "react";
 import { useDemo } from "@/context/demo-context";
-import { cn, formatDate } from "@/lib/format";
-import { Button, Field, Area, TextInput } from "@/components/ui";
+import { formatDate } from "@/lib/format";
+import { Button, Field, Area, StarIcon, TextInput } from "@/components/ui";
 
 export function StarPicker({ value, onChange }: { value: number; onChange: (rating: number) => void }) {
+  const [hover, setHover] = useState(0);
+  const active = hover || value;
   return (
-    <div className="flex gap-2" role="radiogroup" aria-label="Rating">
-      {[1, 2, 3, 4, 5].map((mark) => (
-        <button
-          key={mark}
-          type="button"
-          role="radio"
-          aria-checked={value === mark}
-          aria-label={`${mark} star${mark === 1 ? "" : "s"}`}
-          onClick={() => onChange(mark)}
-          className={cn("h-8 w-10", mark <= value ? "bg-current" : "bg-detail")}
-        />
-      ))}
+    <div className="flex flex-wrap items-center gap-3" onMouseLeave={() => setHover(0)}>
+      <div className="flex" role="radiogroup" aria-label="Rating">
+        {[1, 2, 3, 4, 5].map((mark) => (
+          <button
+            key={mark}
+            type="button"
+            role="radio"
+            aria-checked={value === mark}
+            aria-label={`${mark} star${mark === 1 ? "" : "s"}`}
+            onMouseEnter={() => setHover(mark)}
+            onFocus={() => setHover(mark)}
+            onBlur={() => setHover(0)}
+            onClick={() => onChange(mark)}
+            className="grid h-11 w-11 place-items-center text-current outline-none focus-visible:ring-2 focus-visible:ring-current"
+          >
+            <StarIcon filled={mark <= active} className="h-8 w-8" />
+          </button>
+        ))}
+      </div>
+      <span className="text-sm text-mute">{value ? `${value} of 5` : "Choose a rating"}</span>
     </div>
   );
 }
@@ -49,12 +59,14 @@ export function ReviewComposer({ bookingId }: { bookingId: string }) {
   }
 
   return (
-    <form className="grid gap-3" onSubmit={save}>
-      <p className="text-sm font-medium">{existing ? "Update your review" : "Rate this sitting"}</p>
-      {existing?.status === "flagged" ? <p className="text-sm text-mute">This review is hidden until an administrator publishes it.</p> : null}
-      <Field label="Stars">
-        <StarPicker value={rating} onChange={setRating} />
-      </Field>
+    <form className="grid gap-5" onSubmit={save}>
+      <div>
+        <p className="font-display text-2xl">{existing ? "Update your review" : "Rate this sitting"}</p>
+        {existing?.status === "flagged" ? <p className="mt-2 text-sm text-mute">This review is hidden until an administrator publishes it.</p> : null}
+        <div className="mt-4">
+          <StarPicker value={rating} onChange={setRating} />
+        </div>
+      </div>
       <Field label="Title">
         <TextInput value={title} onChange={(event) => setTitle(event.target.value)} maxLength={80} required />
       </Field>

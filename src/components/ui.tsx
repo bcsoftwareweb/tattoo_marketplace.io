@@ -219,13 +219,22 @@ export function SelectInput({
   );
 }
 
+export function StarIcon({ filled, className }: { filled: boolean; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={cn("h-5 w-5", filled ? "opacity-100" : "opacity-30", className)} aria-hidden="true">
+      <path fill="currentColor" d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" />
+    </svg>
+  );
+}
+
 export function Rating({ value, count }: { value: number; count?: number }) {
+  const rounded = Math.round(value);
   return (
     <span className="inline-flex items-center gap-2 text-sm">
-      <span className="font-medium">{value.toFixed(1)}</span>
-      <span className="flex gap-1" aria-hidden="true">
+      <span className="font-medium tabular-nums">{value.toFixed(1)}</span>
+      <span className="flex text-current" aria-label={`${value.toFixed(1)} out of 5`}>
         {[1, 2, 3, 4, 5].map((mark) => (
-          <span key={mark} className={cn("h-1.5 w-3", mark <= Math.round(value) ? "bg-current" : "bg-detail")} />
+          <StarIcon key={mark} filled={mark <= rounded} className="h-4 w-4" />
         ))}
       </span>
       {count != null ? <span className="text-mute">{count}</span> : null}
