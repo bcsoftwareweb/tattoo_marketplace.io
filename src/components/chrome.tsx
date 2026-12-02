@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { OpenCookiePreferences } from "@/components/cookie-consent";
 import { useDemo } from "@/context/demo-context";
 import { DEMO_ACCOUNTS } from "@/lib/auth";
@@ -275,6 +275,15 @@ function TopBar({ role, onMenu }: { role: Role; onMenu: () => void }) {
   const { session, state, readNotification } = useDemo();
   const [accountOpen, setAccountOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
+  const notesRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!notesOpen) return;
+    const close = (event: PointerEvent) => {
+      if (!notesRef.current?.contains(event.target as Node)) setNotesOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [notesOpen]);
   if (!session) return null;
   const notes = state.notifications.filter((item) => item.userId === session.userId).slice(0, 5);
   const unread = unreadCount(state, session.userId);
@@ -288,7 +297,7 @@ function TopBar({ role, onMenu }: { role: Role; onMenu: () => void }) {
         ) : (
           <p className="hidden pr-2 text-sm text-mist md:block">Signed in · {session.email}</p>
         )}
-        <div className="relative">
+        <div className="relative" ref={notesRef}>
           <button
             type="button"
             className="relative grid h-10 w-10 place-items-center"
