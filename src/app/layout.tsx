@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, Space_Grotesk, Syne } from "next/font/google";
+import { CookieConsent } from "@/components/cookie-consent";
+import { ConsentProvider } from "@/context/consent-context";
 import { DemoProvider } from "@/context/demo-context";
 import "./globals.css";
 
@@ -16,7 +18,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" data-scroll-behavior="smooth" className={`${inter.variable} ${space.variable} ${syne.variable} h-full`}>
       <body className="min-h-full antialiased">
-        <DemoProvider>{children}</DemoProvider>
+        <ConsentProvider>
+          <DemoProvider>{children}</DemoProvider>
+          <CookieConsent />
+        </ConsentProvider>
       </body>
     </html>
   );

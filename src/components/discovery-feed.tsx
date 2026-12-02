@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useConsent } from "@/context/consent-context";
 import { useDemo } from "@/context/demo-context";
+import { openCookiePreferences } from "@/lib/consent";
+import { readSavedArtwork, readSearchHistory, writeSavedArtwork, writeSearchHistory } from "@/lib/preferences";
 import { artworkFeed, mixArtwork, type Artwork } from "@/lib/artwork";
 import { money } from "@/lib/format";
 import { RelativeTime } from "@/components/relative-time";
@@ -11,8 +14,6 @@ import type { Artist } from "@/lib/types";
 import { useSearchDock } from "@/components/mobile-dock";
 import { Button, DesignOwnershipBadge, frame, Modal, Photo } from "@/components/ui";
 
-const SAVED_KEY = "blackline.saved-art.v1";
-const SEARCH_KEY = "blackline.searches.v1";
 const NO_ARTISTS: string[] = [];
 const inkField = "h-11 w-full border border-detail bg-ink px-3 text-base text-white outline-none md:text-sm";
 
@@ -25,38 +26,13 @@ const ASPECT: Record<Artwork["aspect"], string> = {
   "4/3": "aspect-[4/3]",
 };
 
-function loadSaved() {
-  if (typeof window === "undefined") return [] as string[];
-  try {
-    const parsed = JSON.parse(window.localStorage.getItem(SAVED_KEY) ?? "[]") as unknown;
-    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
-  } catch {
-    return [];
-  }
-}
-
-function loadSearches(): SearchTaste[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const parsed = JSON.parse(window.localStorage.getItem(SEARCH_KEY) ?? "[]") as unknown;
-    if (!Array.isArray(parsed)) return [];
-    return parsed.flatMap((item) => {
-      if (!item || typeof item !== "object") return [];
-      const row = item as Partial<SearchTaste>;
-      if (typeof row.query !== "string" || typeof row.styleId !== "string" || typeof row.borough !== "string" || typeof row.placement !== "string") return [];
-      return [{ query: row.query, styleId: row.styleId, borough: row.borough, placement: row.placement }];
-    }).slice(0, 8);
-  } catch {
-    return [];
-  }
-}
-
 function sameTaste(a: SearchTaste, b: SearchTaste) {
   return a.query === b.query && a.styleId === b.styleId && a.borough === b.borough && a.placement === b.placement;
 }
 
 export function DiscoveryFeed() {
   const { state, session } = useDemo();
+  const { ready, consent } = useConsent();
   const searchOpen = useSearchDock()?.open ?? false;
   const searchRef = useRef<HTMLInputElement>(null);
   const feed = useMemo(() => artworkFeed(state), [state]);
@@ -71,9 +47,10 @@ export function DiscoveryFeed() {
   const savedArtistIds = session?.role === "customer" ? state.favorites[session.userId] ?? NO_ARTISTS : NO_ARTISTS;
 
   useEffect(() => {
-    setSaved(loadSaved());
-    setHistory(loadSearches());
-  }, []);
+    if (!ready) return;
+    setSaved(readSavedArtwork(consent));
+    setHistory(readSearchHistory(consent));
+  }, [ready, consent]);
 
   useEffect(() => {
     const catalogKey = feed.map((item) => item.id).join("\n");
@@ -84,17 +61,17 @@ export function DiscoveryFeed() {
 
   useEffect(() => {
     const entry = { query: query.trim(), styleId: "", borough: "", placement: "" };
-    if (!entry.query) return;
+    if (!entry.query || !consent?.functional) return;
     if (entry.query.length === 1) return;
     const handle = window.setTimeout(() => {
       setHistory((current) => {
         const next = [entry, ...current.filter((item) => !sameTaste(item, entry))].slice(0, 8);
-        window.localStorage.setItem(SEARCH_KEY, JSON.stringify(next));
+        if (consent?.functional) writeSearchHistory(next, consent);
         return next;
       });
     }, entry.query ? 500 : 0);
     return () => window.clearTimeout(handle);
-  }, [query]);
+  }, [query, consent]);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -164,9 +141,13 @@ export function DiscoveryFeed() {
       setPrompt("Save the tattoos that inspire you.");
       return;
     }
+    if (!consent?.functional) {
+      openCookiePreferences();
+      return;
+    }
     setSaved((current) => {
       const next = current.includes(item.id) ? current.filter((id) => id !== item.id) : [item.id, ...current];
-      window.localStorage.setItem(SAVED_KEY, JSON.stringify(next));
+      writeSavedArtwork(next, consent);
       return next;
     });
   }

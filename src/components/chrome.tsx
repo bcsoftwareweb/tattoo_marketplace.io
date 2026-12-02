@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { OpenCookiePreferences } from "@/components/cookie-consent";
 import { useDemo } from "@/context/demo-context";
 import { DEMO_ACCOUNTS } from "@/lib/auth";
 import { homeFor } from "@/lib/permissions";
@@ -129,7 +130,9 @@ export function PublicFooter() {
           <p className="mt-4 max-w-xs text-sm leading-6 text-mist">{state.settings.tagline}</p>
         </div>
         <div className="grid grid-cols-2 gap-x-3 gap-y-10 sm:grid-cols-4 md:contents md:gap-0">
-          <FooterColumn title="Company" links={[["/about", "About Us"], ["/legal/privacy", "Privacy Policy"], ["/legal/terms", "Terms of Service"]]} />
+          <FooterColumn title="Company" links={[["/about", "About Us"], ["/legal/privacy", "Privacy Policy"], ["/legal/cookies", "Cookie Policy"], ["/legal/terms", "Terms of Service"]]}>
+            <OpenCookiePreferences className="text-left hover:text-mist">Cookie preferences</OpenCookiePreferences>
+          </FooterColumn>
           <FooterColumn title="Marketplace" links={[["/artists", "Find artists"], ["/community", "Community"], ["/styles", "Styles"], ["/how-it-works", "How it works"]]} />
           <FooterColumn title="Studios" links={[["/for-artists", "Artist application"], ["/studio-application", "Studio Application"]]} />
           <FooterColumn title="Support" links={[["/legal/cancellation", "Cancellation & Refund Policy"], ["/contact", "Contact"]]} />
@@ -139,7 +142,7 @@ export function PublicFooter() {
   );
 }
 
-function FooterColumn({ title, links }: { title: string; links: string[][] }) {
+function FooterColumn({ title, links, children }: { title: string; links: string[][]; children?: React.ReactNode }) {
   return (
     <div className="min-w-0">
       <p className="text-xs uppercase tracking-[0.14em] text-mist sm:tracking-[0.18em]">{title}</p>
@@ -147,6 +150,7 @@ function FooterColumn({ title, links }: { title: string; links: string[][] }) {
         {links.map(([href, label]) => (
           <li key={href}><Link href={href} className="hover:text-mist">{label}</Link></li>
         ))}
+        {children ? <li>{children}</li> : null}
       </ul>
     </div>
   );
@@ -260,6 +264,7 @@ function AccountActions({ onDone }: { onDone: () => void }) {
           </button>
         ))}
       </div>
+      <OpenCookiePreferences className="mt-2 w-full border border-line px-2 py-2 text-left text-sm" onOpen={onDone}>Cookie preferences</OpenCookiePreferences>
       <button type="button" className="mt-2 w-full border border-line px-2 py-2 text-left text-sm" onClick={() => { resetDemo(); onDone(); }}>Reset demo data</button>
       <button type="button" className="mt-1 w-full px-2 py-2 text-left text-sm" onClick={() => { logout(); router.push("/"); }}>Log out</button>
     </div>

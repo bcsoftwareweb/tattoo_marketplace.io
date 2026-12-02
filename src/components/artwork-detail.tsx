@@ -3,35 +3,28 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useConsent } from "@/context/consent-context";
 import { useDemo } from "@/context/demo-context";
+import { openCookiePreferences } from "@/lib/consent";
+import { readSavedArtwork, writeSavedArtwork } from "@/lib/preferences";
 import { artworkById, relatedArtwork } from "@/lib/artwork";
 import { RelativeTime } from "@/components/relative-time";
 import { Button, DesignOwnershipBadge, frame, Modal, Photo } from "@/components/ui";
-
-const SAVED_KEY = "blackline.saved-art.v1";
-
-function loadSaved() {
-  try {
-    const parsed = JSON.parse(window.localStorage.getItem(SAVED_KEY) ?? "[]") as unknown;
-    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
-  } catch {
-    return [];
-  }
-}
 
 export function ArtworkDetail() {
   const params = useSearchParams();
   const router = useRouter();
   const { state, session, openThread } = useDemo();
+  const { ready, consent } = useConsent();
   const artwork = artworkById(state, params.get("id") ?? "");
   const related = artwork ? relatedArtwork(state, artwork) : [];
   const [saved, setSaved] = useState(false);
   const [prompt, setPrompt] = useState("");
 
   useEffect(() => {
-    if (!artwork) return;
-    setSaved(loadSaved().includes(artwork.id));
-  }, [artwork]);
+    if (!artwork || !ready) return;
+    setSaved(readSavedArtwork(consent).includes(artwork.id));
+  }, [artwork, ready, consent]);
 
   if (!artwork) {
     return (
@@ -52,9 +45,13 @@ export function ArtworkDetail() {
 
   function save() {
     if (!requireAccount("Save the tattoos that inspire you.")) return;
+    if (!consent?.functional) {
+      openCookiePreferences();
+      return;
+    }
     setSaved((current) => {
-      const next = current ? loadSaved().filter((id) => id !== artwork!.id) : [artwork!.id, ...loadSaved().filter((id) => id !== artwork!.id)];
-      window.localStorage.setItem(SAVED_KEY, JSON.stringify(next));
+      const next = current ? readSavedArtwork(consent).filter((id) => id !== artwork!.id) : [artwork!.id, ...readSavedArtwork(consent).filter((id) => id !== artwork!.id)];
+      writeSavedArtwork(next, consent);
       return !current;
     });
   }
