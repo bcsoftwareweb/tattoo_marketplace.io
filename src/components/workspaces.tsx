@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { AppointmentsAvailability } from "@/components/appointments-availability";
 import { BookingCards, MoveAppointment } from "@/components/booking-ui";
 import { ReviewComposer } from "@/components/reviews";
 import { SocialFields, SocialLinkList } from "@/components/social-links";
@@ -12,7 +13,7 @@ import { CommunityMediaInput, type CommunityMediaSelection } from "@/components/
 import { FlashVideo } from "@/components/flash-video";
 import { RelativeTime } from "@/components/relative-time";
 import { useDemo } from "@/context/demo-context";
-import { appointmentSlotsForDate } from "@/lib/availability";
+import { appointmentSlotsForDate, scheduleRules } from "@/lib/availability";
 import { cancellationPolicyFor, cancellationSummary } from "@/lib/cancellation";
 import { canReschedule } from "@/lib/booking";
 import { BOROUGHS, PLACEMENTS, WEEKDAYS } from "@/lib/constants";
@@ -1018,11 +1019,12 @@ export function ArtistCalendar() {
   const dayBookings = state.bookings.filter((booking) => booking.artistId === artist.id && (booking.appointmentDate === selected || booking.requestedDate === selected));
   const slotsByDate = Object.fromEntries(artist.availability.map((day) => [
     day.date,
-    appointmentSlotsForDate(artist, day.date, state.bookings),
+    appointmentSlotsForDate(artist, day.date, state.bookings, undefined, undefined, scheduleRules(artist)),
   ]));
   return (
     <div className="grid gap-6">
       <PageHeader eyebrow="Artist" title="Availability" description="Confirmed appointments reserve their time slots. Move one to any open time, or block a day to close the public calendar." />
+      <AppointmentsAvailability artist={artist} />
       <div className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
         <MonthCalendar
           month={month}

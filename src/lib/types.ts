@@ -54,6 +54,27 @@ export interface WorkingHours {
   close: string;
 }
 
+export interface DayBreak {
+  day: number;
+  start: string;
+  end: string;
+}
+
+export interface ArtistSchedule {
+  bufferMinutes: number;
+  minimumNoticeHours: number;
+  bookingWindowDays: number;
+  breaks: DayBreak[];
+}
+
+/** A private busy interval. Titles and other calendar details are never stored. */
+export interface CalendarHold {
+  id: string;
+  date: string;
+  start: string;
+  end: string;
+}
+
 export interface AvailabilityDay {
   date: string;
   status: "open" | "blocked" | "booked";
@@ -159,6 +180,8 @@ export interface Artist {
   license: LicenseInfo;
   workingHours: WorkingHours[];
   availability: AvailabilityDay[];
+  schedule?: ArtistSchedule;
+  calendarHolds?: CalendarHold[];
   joinedAt: string;
   instagram: string;
   socials: SocialProfiles;

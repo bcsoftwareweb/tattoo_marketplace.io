@@ -1,7 +1,7 @@
 import { transitionBooking, type BookingAction } from "@/lib/booking";
 import { cancellationPolicyError, cancellationPolicyFor } from "@/lib/cancellation";
 import { socialsError, socialsFor } from "@/lib/social";
-import { appointmentDurationForService, appointmentSlotsForDate } from "@/lib/availability";
+import { appointmentDurationForService, appointmentSlotsForDate, scheduleRules } from "@/lib/availability";
 import { ADMIN_ID, BOROUGHS, DEMO_TODAY, TIME_SLOTS } from "@/lib/constants";
 import { deriveState } from "@/lib/derive";
 import { latestDesignOwnershipRequest } from "@/lib/design-ownership";
@@ -11,6 +11,8 @@ import { bookingPath, messagePath } from "@/lib/permissions";
 import type {
   Actor,
   Artist,
+  ArtistSchedule,
+  CalendarHold,
   CancellationPolicy,
   Category,
   ChatMessage,
@@ -39,6 +41,11 @@ function fail(state: DemoState, error: string): Result {
   return { state, error };
 }
 
+function clock(value: string) {
+  const match = /^(\d{2}):(\d{2})/.exec(value);
+  return match ? `${match[1]}:${match[2]}` : "";
+}
+
 function artistOf(state: DemoState, id: string) {
   return state.artists.find((artist) => artist.id === id) ?? null;
 }
@@ -47,7 +54,7 @@ export function slotsFor(state: DemoState, artistId: string, date: string, durat
   const artist = artistOf(state, artistId);
   if (!artist) return [];
   const bookings = ignoreBookingId ? state.bookings.filter((item) => item.id !== ignoreBookingId) : state.bookings;
-  return appointmentSlotsForDate(artist, date, bookings, durationMinutes).available;
+  return appointmentSlotsForDate(artist, date, bookings, durationMinutes, undefined, scheduleRules(artist)).available;
 }
 
 function setDay(state: DemoState, artistId: string, date: string, status: "open" | "blocked" | "booked") {
@@ -564,6 +571,59 @@ export function updateWorkingHours(state: DemoState, artistId: string, hours: Ar
     state: {
       ...state,
       artists: state.artists.map((artist) => (artist.id === artistId ? { ...artist, workingHours: hours } : artist)),
+    },
+  };
+}
+
+export function updateArtistSchedule(state: DemoState, artistId: string, schedule: ArtistSchedule, actor: Actor): Result {
+  if (actor.role !== "artist" || actor.userId !== artistId) return fail(state, "You can only edit your own hours.");
+  const artist = artistOf(state, artistId);
+  if (!artist) return fail(state, "Artist not found.");
+  if (artist.verificationStatus !== "approved") return fail(state, "Only an approved artist can set appointment rules.");
+  const bufferMinutes = Math.round(schedule.bufferMinutes);
+  const minimumNoticeHours = Math.round(schedule.minimumNoticeHours);
+  const bookingWindowDays = Math.round(schedule.bookingWindowDays);
+  const breaks = (schedule.breaks ?? []).map((item) => ({ day: item.day, start: clock(item.start), end: clock(item.end) }));
+  if (![0, 15, 30, 45, 60].includes(bufferMinutes)) return fail(state, "Choose a buffer of 0, 15, 30, 45, or 60 minutes.");
+  if (![0, 24, 48].includes(minimumNoticeHours)) return fail(state, "Choose no notice, 24 hours, or 48 hours.");
+  if (![14, 30, 60, 90].includes(bookingWindowDays)) return fail(state, "Choose how far ahead customers can book.");
+  if (breaks.length > 7 || breaks.some((item) => item.day < 0 || item.day > 6 || !/^\d{2}:\d{2}$/.test(item.start) || !/^\d{2}:\d{2}$/.test(item.end) || item.start >= item.end)) {
+    return fail(state, "Each break needs a weekday and an end time after the start.");
+  }
+  return {
+    state: {
+      ...state,
+      artists: state.artists.map((item) => item.id === artistId ? { ...item, schedule: { bufferMinutes, minimumNoticeHours, bookingWindowDays, breaks } } : item),
+    },
+  };
+}
+
+export function addCalendarHold(state: DemoState, artistId: string, hold: Pick<CalendarHold, "date" | "start" | "end">, actor: Actor): Result {
+  if (actor.role !== "artist" || actor.userId !== artistId) return fail(state, "You can only edit your own calendar.");
+  const artist = artistOf(state, artistId);
+  if (!artist || artist.verificationStatus !== "approved") return fail(state, "Only an approved artist can hold a private time.");
+  const start = clock(hold.start);
+  const end = clock(hold.end);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(hold.date) || hold.date < DEMO_TODAY) return fail(state, "Choose a current or future date.");
+  if (!start || !end || start >= end) return fail(state, "The end of a held time has to be after the start.");
+  const next: CalendarHold = { id: uid("hold"), date: hold.date, start, end };
+  return {
+    state: {
+      ...state,
+      artists: state.artists.map((item) => item.id === artistId ? { ...item, calendarHolds: [...(item.calendarHolds ?? []), next] } : item),
+    },
+    id: next.id,
+  };
+}
+
+export function removeCalendarHold(state: DemoState, artistId: string, holdId: string, actor: Actor): Result {
+  if (actor.role !== "artist" || actor.userId !== artistId) return fail(state, "You can only edit your own calendar.");
+  const artist = artistOf(state, artistId);
+  if (!artist?.calendarHolds?.some((hold) => hold.id === holdId)) return fail(state, "That held time was not found.");
+  return {
+    state: {
+      ...state,
+      artists: state.artists.map((item) => item.id === artistId ? { ...item, calendarHolds: (item.calendarHolds ?? []).filter((hold) => hold.id !== holdId) } : item),
     },
   };
 }

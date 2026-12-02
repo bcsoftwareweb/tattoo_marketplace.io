@@ -43,6 +43,9 @@ import {
   updatePortfolio,
   updateService,
   updateSettings,
+  addCalendarHold,
+  removeCalendarHold,
+  updateArtistSchedule,
   updateWorkingHours,
   updateArtistShops,
   updateShopProfile,
@@ -92,6 +95,9 @@ interface DemoContextValue {
   removeService: (id: string) => string | null;
   toggleDay: (date: string) => string | null;
   saveHours: (hours: DemoState["artists"][number]["workingHours"]) => string | null;
+  saveSchedule: (schedule: DemoState["artists"][number]["schedule"]) => string | null;
+  addHold: (hold: { date: string; start: string; end: string }) => string | null;
+  removeHold: (holdId: string) => string | null;
   saveCustomer: (patch: Partial<Pick<Customer, "name" | "phone" | "photo" | "borough" | "neighborhood" | "bio" | "socials">>) => string | null;
   favorite: (artistId: string) => string | null;
   openThread: (artistId: string) => { id?: string; error?: string };
@@ -310,6 +316,21 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         const who = actor();
         if (!who) return "Sign in again.";
         return commit(updateWorkingHours(state, who.userId, hours, who), "Working hours saved.");
+      },
+      saveSchedule: (schedule) => {
+        const who = actor();
+        if (!who || !schedule) return "Sign in again.";
+        return commit(updateArtistSchedule(state, who.userId, schedule, who), "Appointment rules saved.");
+      },
+      addHold: (hold) => {
+        const who = actor();
+        if (!who) return "Sign in again.";
+        return commit(addCalendarHold(state, who.userId, hold, who), "That time is now held.");
+      },
+      removeHold: (holdId) => {
+        const who = actor();
+        if (!who) return "Sign in again.";
+        return commit(removeCalendarHold(state, who.userId, holdId, who), "Held time removed.");
       },
       saveCustomer: (patch) => {
         const who = actor();

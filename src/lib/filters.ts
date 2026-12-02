@@ -1,5 +1,5 @@
 import { DEMO_TODAY } from "@/lib/constants";
-import { appointmentSlotsForDate } from "@/lib/availability";
+import { appointmentSlotsForDate, scheduleRules } from "@/lib/availability";
 import { addDays } from "@/lib/format";
 import type { Artist, Booking } from "@/lib/types";
 
@@ -34,7 +34,7 @@ function hasOpening(artist: Artist, today: string, days: number, bookings: Booki
     (day) =>
       day.date >= today &&
       day.date <= end &&
-      appointmentSlotsForDate(artist, day.date, bookings, 90, today).available.length > 0,
+      appointmentSlotsForDate(artist, day.date, bookings, 90, today, scheduleRules(artist)).available.length > 0,
   );
 }
 
