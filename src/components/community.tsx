@@ -9,6 +9,12 @@ import { hashtagLabel } from "@/lib/hashtags";
 import { Button, Empty, frame, Photo } from "@/components/ui";
 import type { PostComment, Role } from "@/lib/types";
 
+function postAuthor(state: ReturnType<typeof useDemo>["state"], post: { authorRole?: string; authorId?: string; customerId?: string }) {
+  if (post.authorRole === "shop") return state.shops.find((item) => item.id === post.authorId) ?? null;
+  if (post.authorRole === "artist") return state.artists.find((item) => item.id === post.authorId) ?? null;
+  return state.customers.find((item) => item.id === post.customerId) ?? null;
+}
+
 function displayName(state: ReturnType<typeof useDemo>["state"], role: Role, userId: string) {
   if (role === "customer") return state.customers.find((item) => item.id === userId)?.name ?? "Community member";
   if (role === "artist") return state.artists.find((item) => item.id === userId)?.name ?? "Artist";
@@ -56,9 +62,8 @@ export function CommunityPage() {
       .filter((post) => {
         if (!terms.length) return true;
         const customer = state.customers.find((item) => item.id === post.customerId);
-        const author = post.authorRole === "artist"
-          ? state.artists.find((item) => item.id === post.authorId)
-          : customer;
+        const author = postAuthor(state, post);
+        const shop = post.authorRole === "shop" ? state.shops.find((item) => item.id === post.authorId) : null;
         const artist = post.artistId
           ? state.artists.find((item) => item.id === post.artistId)
           : null;
@@ -72,6 +77,9 @@ export function CommunityPage() {
           customer?.name,
           customer?.borough,
           customer?.neighborhood,
+          shop?.name,
+          shop?.borough,
+          shop?.neighborhood,
           artist?.name,
           artist?.borough,
           artist?.neighborhood,
@@ -81,7 +89,7 @@ export function CommunityPage() {
         return terms.every((term) => haystack.includes(term));
       })
       .sort((a, b) => Number(a.authorRole === "artist") - Number(b.authorRole === "artist") || b.createdAt.localeCompare(a.createdAt));
-  }, [state.posts, state.customers, state.artists, query, feedFilter]);
+  }, [state.posts, state.customers, state.artists, state.shops, query, feedFilter]);
 
   const handleComment = (event: React.FormEvent<HTMLFormElement>, postId: string) => {
     event.preventDefault();
@@ -103,12 +111,15 @@ export function CommunityPage() {
           <h1 className="mt-4 max-w-3xl font-express text-[clamp(2.75rem,5vw,5.5rem)] leading-[0.9] tracking-[-0.045em]">
             Tattoos, shared.
           </h1>
+          <p className="mt-4 max-w-md text-sm leading-6 text-mist">Artists, studios, and the people they tattoo. Post a photo or a short Flash.</p>
         </div>
         <div className="lg:justify-self-end">
           {session?.role === "customer" ? (
             <Button href="/customer/posts">Post your tattoo</Button>
           ) : session?.role === "artist" ? (
             <Button href="/artist/posts">Post to community</Button>
+          ) : session?.role === "shop" ? (
+            <Button href="/shop/posts">Post from your studio</Button>
           ) : session ? null : (
             <Button href="/login">Sign in to post</Button>
           )}
@@ -160,10 +171,7 @@ export function CommunityPage() {
       {posts.length ? (
         <div className="mx-auto mt-8 grid max-w-xl gap-7">
           {posts.map((post) => {
-            const customer = state.customers.find((item) => item.id === post.customerId);
-            const author = post.authorRole === "artist"
-              ? state.artists.find((item) => item.id === post.authorId)
-              : customer;
+            const author = postAuthor(state, post);
             const authorName = author?.name ?? "Community member";
             const artist = post.artistId
               ? state.artists.find((item) => item.id === post.artistId)
@@ -184,7 +192,7 @@ export function CommunityPage() {
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-white">{authorName}</p>
                     <p className="truncate text-xs text-mute">
-                      {artist ? `Tattoo by ${artist.name}` : post.placement || "Tattoo community"}
+                      {post.authorRole === "shop" ? "Studio" : artist ? `Tattoo by ${artist.name}` : post.placement || "Tattoo community"}
                       {author?.neighborhood ? ` · ${author.neighborhood}` : ""}
                     </p>
                   </div>

@@ -1466,7 +1466,7 @@ export interface SocialPostDraft {
 }
 
 export function createSocialPost(state: DemoState, draft: SocialPostDraft, actor: Actor, now: string): Result {
-  if (actor.role !== "customer" && actor.role !== "artist") return fail(state, "Only customers and artists can publish community posts.");
+  if (actor.role !== "customer" && actor.role !== "artist" && actor.role !== "shop") return fail(state, "Sign in with a customer, artist, or shop account to publish.");
   if (draft.mediaType === "video" ? !draft.videoId : !draft.image) return fail(state, "Choose a photo or Flash video for the post.");
   const caption = draft.caption.trim();
   if (!caption) return fail(state, "Add a caption.");
@@ -1482,9 +1482,12 @@ export function createSocialPost(state: DemoState, draft: SocialPostDraft, actor
     artistId = artistName
       ? state.artists.find((item) => item.name.toLowerCase() === artistName.toLowerCase())?.id
       : undefined;
-  } else {
+  } else if (actor.role === "artist") {
     const artist = state.artists.find((item) => item.id === actor.userId);
     if (!artist || artist.verificationStatus !== "approved") return fail(state, "Only approved artists can publish community posts.");
+  } else {
+    const shop = state.shops.find((item) => item.id === actor.userId);
+    if (!shop || shop.status !== "active") return fail(state, "Only an active shop can publish community posts.");
   }
 
   const taggedArtistIds = draft.taggedArtistIds

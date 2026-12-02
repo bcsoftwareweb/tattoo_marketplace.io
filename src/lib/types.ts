@@ -284,7 +284,7 @@ export interface Conversation {
 
 export interface SocialPost {
   id: string;
-  authorRole?: "customer" | "artist";
+  authorRole?: "customer" | "artist" | "shop";
   authorId?: string;
   customerId?: string;
   artistId?: string;

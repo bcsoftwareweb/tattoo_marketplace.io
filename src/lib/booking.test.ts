@@ -318,6 +318,45 @@ describe("marketplace data", () => {
     ]);
   });
 
+  it("lets a shop publish a photo or a Flash", () => {
+    const state = createSeed();
+    const actor = { role: "shop" as const, userId: "atelier-north" };
+    const photo = createSocialPost(state, {
+      image: "data:image/jpeg;base64,shop",
+      caption: "Walk-ins this Saturday",
+      placement: "",
+      hashtags: ["studio"],
+      artistName: "",
+      taggedArtistIds: ["nova-reyes"],
+    }, actor, "2026-11-12T16:00:00Z");
+    expect(photo.error).toBeUndefined();
+    expect(photo.state.posts[0]).toMatchObject({
+      authorRole: "shop",
+      authorId: "atelier-north",
+      taggedArtistIds: ["nova-reyes"],
+    });
+    const flash = createSocialPost(state, {
+      image: "",
+      mediaType: "video",
+      videoId: "flash-shop-1",
+      caption: "A look around the Williamsburg room",
+      placement: "",
+      hashtags: [],
+      artistName: "",
+      taggedArtistIds: [],
+    }, actor, "2026-11-12T17:00:00Z");
+    expect(flash.error).toBeUndefined();
+    expect(flash.state.posts[0]).toMatchObject({ mediaType: "video", videoId: "flash-shop-1" });
+    expect(createSocialPost(state, {
+      image: "data:image/jpeg;base64,shop",
+      caption: "Closed shop",
+      placement: "",
+      hashtags: [],
+      artistName: "",
+      taggedArtistIds: [],
+    }, { role: "shop", userId: "missing-shop" }, "2026-11-12T16:00:00Z").error).toBe("Only an active shop can publish community posts.");
+  });
+
   it("lets an artist publish a post and tag another artist", () => {
     const state = createSeed();
     const result = createSocialPost(state, {

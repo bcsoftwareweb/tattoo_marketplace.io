@@ -27,7 +27,7 @@ import type {
 const COMMISSION = 12;
 
 // Raise this whenever demo data or persisted state schemas change, so browsers with saved data pick them up.
-export const SEED_VERSION = 16;
+export const SEED_VERSION = 17;
 
 export const ADMIN_PROFILE = {
   id: "avery-quinn",
@@ -1187,6 +1187,20 @@ const CUSTOMER_POSTS: SocialPost[] = [
       { id: "comment-nova-1", role: "artist", userId: "priya-shah", body: "A great collaboration from start to finish.", createdAt: "2026-11-11T16:00:00Z" },
     ],
     createdAt: "2026-11-11T15:20:00Z",
+    status: "published" as const,
+  },
+  {
+    id: "post-atelier-north",
+    authorRole: "shop" as const,
+    authorId: "atelier-north",
+    taggedArtistIds: ["nova-reyes"],
+    image: workAt(20, 1400),
+    caption: "Open studio night at Atelier North. Nova is booking fine-line appointments from the Williamsburg room.",
+    placement: "",
+    hashtags: ["williamsburg", "studio", "fineline"],
+    likes: [{ role: "customer", userId: "maya-chen" }],
+    comments: [],
+    createdAt: "2026-11-12T15:00:00Z",
     status: "published" as const,
   },
 ];

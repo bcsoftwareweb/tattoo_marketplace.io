@@ -460,6 +460,141 @@ export function ArtistPosts() {
   );
 }
 
+export function ShopPosts() {
+  const { state, session, publishPost, removePost, toast } = useDemo();
+  const shop = (Array.isArray(state.shops) ? state.shops : []).find((item) => item.id === session?.userId) ?? null;
+  const [media, setMedia] = useState<CommunityMediaSelection>({ image: "", video: null });
+  const [caption, setCaption] = useState("");
+  const [hashtags, setHashtags] = useState("");
+  const [taggedArtistIds, setTaggedArtistIds] = useState<string[]>([]);
+  const [error, setError] = useState("");
+  if (!shop) return null;
+
+  const mine = (Array.isArray(state.posts) ? state.posts : []).filter((post) =>
+    post.status === "published" && post.authorRole === "shop" && post.authorId === shop.id,
+  );
+  const associated = new Set(state.artists.filter((artist) => (artist.shopIds ?? []).includes(shop.id)).map((artist) => artist.id));
+  const collaborators = state.artists
+    .filter((artist) => artist.verificationStatus === "approved")
+    .sort((a, b) => Number(associated.has(b.id)) - Number(associated.has(a.id)));
+
+  async function publish(event: React.FormEvent) {
+    event.preventDefault();
+    setError("");
+    let videoId: string | undefined;
+    try {
+      if (media.video) videoId = await saveCommunityVideo(media.video);
+      const result = publishPost({
+        image: media.image,
+        mediaType: media.video ? "video" : "image",
+        videoId,
+        caption,
+        placement: "",
+        artistName: "",
+        hashtags: [
+          ...hashtags.split(/[\s,]+/).map((tag) => tag.trim()).filter(Boolean),
+          ...parseHashtags(caption),
+        ],
+        taggedArtistIds,
+      });
+      if (result.error) {
+        setError(result.error);
+        if (videoId) await discardSavedFlash(videoId, toast);
+        return;
+      }
+      setMedia({ image: "", video: null });
+      setCaption("");
+      setHashtags("");
+      setTaggedArtistIds([]);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not publish this Flash.");
+      if (videoId) await discardSavedFlash(videoId, toast);
+    }
+  }
+
+  function toggleArtist(id: string) {
+    setTaggedArtistIds((current) =>
+      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
+    );
+  }
+
+  return (
+    <div className="grid gap-8">
+      <PageHeader eyebrow="Tattoo shop" title="Community posts" description="Share photos and short Flashes to promote the studio, the artists, and what is happening in the shop." />
+      <form className="grid max-w-3xl gap-4 border border-line bg-white p-5" onSubmit={publish}>
+        <Field label="Photo or Flash">
+          <CommunityMediaInput value={media} onChange={setMedia} />
+        </Field>
+        <Field label="Caption" hint="Tell people what is happening at the studio. Hashtags in the caption are added automatically.">
+          <Area value={caption} onChange={(event) => setCaption(event.target.value)} placeholder="Guest artist this week, open studio night, or a look at the room…" />
+        </Field>
+        <Field label="Hashtags" hint="Separate hashtags with spaces or commas.">
+          <TextInput value={hashtags} onChange={(event) => setHashtags(event.target.value)} placeholder="#studio #guestartist #walkins" />
+        </Field>
+        <fieldset>
+          <legend className="text-sm font-medium">Tag artists</legend>
+          <p className="mt-1 text-xs text-mute">Credit the artists in the photo or Flash. Artists at this shop are listed first.</p>
+          <div className="mt-2 grid max-h-56 gap-2 overflow-y-auto border border-line p-3 sm:grid-cols-2">
+            {collaborators.map((item) => (
+              <label key={item.id} className="flex items-center gap-3 text-sm">
+                <input type="checkbox" checked={taggedArtistIds.includes(item.id)} onChange={() => toggleArtist(item.id)} />
+                <Photo src={item.photo} alt="" className="h-10 w-10 rounded-full" />
+                <span>{item.name}{associated.has(item.id) ? " · here" : ""}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        {taggedArtistIds.length ? (
+          <div className="flex flex-wrap gap-2">
+            {taggedArtistIds.map((id) => {
+              const tagged = state.artists.find((item) => item.id === id);
+              return tagged ? (
+                <button key={id} type="button" className="border border-line px-2 py-1 text-xs" onClick={() => toggleArtist(id)}>
+                  @{tagged.name} ×
+                </button>
+              ) : null;
+            })}
+          </div>
+        ) : null}
+        {error ? <p role="alert" className="text-sm">{error}</p> : null}
+        <Button type="submit" className="justify-self-start">{media.video ? "Publish Flash" : "Publish post"}</Button>
+      </form>
+
+      <section>
+        <h2 className="mb-4 font-display text-2xl">Studio posts</h2>
+        {mine.length ? (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {mine.map((post) => (
+              <article key={post.id} className="border border-line bg-white">
+                {post.mediaType === "video" && post.videoId ? (
+                  <FlashVideo videoId={post.videoId} caption={post.caption} className="aspect-[4/5] w-full bg-black object-contain" />
+                ) : (
+                  <Photo src={post.image} alt={post.caption} className="aspect-[4/5] w-full object-cover" />
+                )}
+                <div className="grid gap-3 p-4">
+                  <p className="text-sm leading-6">{post.caption}</p>
+                  {post.taggedArtistIds?.length ? (
+                    <p className="text-xs text-mute">
+                      With {post.taggedArtistIds.map((id) => state.artists.find((item) => item.id === id)?.name).filter(Boolean).join(", ")}
+                    </p>
+                  ) : null}
+                  {post.hashtags.length ? (
+                    <div className="flex flex-wrap gap-2">
+                      {post.hashtags.map((tag) => <span key={tag} className="text-xs text-mute">{hashtagLabel(tag)}</span>)}
+                    </div>
+                  ) : null}
+                  <RelativeTime dateTime={post.createdAt} className="text-xs text-mute" />
+                  <Button type="button" variant="secondary" onClick={() => removePost(post.id)}>Remove</Button>
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : <Empty title="No studio posts yet" body="Share a photo or a short Flash from the shop." />}
+      </section>
+    </div>
+  );
+}
+
 export function ArtistOverview() {
   const artist = useSignedArtist();
   const { state } = useDemo();
