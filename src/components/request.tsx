@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useDemo } from "@/context/demo-context";
 import { MonthCalendar } from "@/components/calendar";
-import { appointmentDurationForService, appointmentSlotsForDate } from "@/lib/availability";
+import { appointmentDurationForService, appointmentSlotsForDate, scheduleRules } from "@/lib/availability";
 import { cancellationPolicyFor, cancellationSummary } from "@/lib/cancellation";
 import { PLACEMENTS, SIZES } from "@/lib/constants";
 import { readImageFile } from "@/lib/files";
@@ -34,7 +34,7 @@ export function RequestForm({ slug }: { slug: string }) {
   const slotsByDate = artist
     ? Object.fromEntries(artist.availability.map((day) => [
         day.date,
-        appointmentSlotsForDate(artist, day.date, state.bookings, slotDuration),
+        appointmentSlotsForDate(artist, day.date, state.bookings, slotDuration, undefined, scheduleRules(artist)),
       ]))
     : undefined;
   const slots = date ? slotsByDate?.[date]?.available ?? [] : [];

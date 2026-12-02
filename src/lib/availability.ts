@@ -1,6 +1,6 @@
 import { DEMO_TODAY, TIME_SLOTS } from "@/lib/constants";
 import { weekdayIndex } from "@/lib/format";
-import type { Artist, Booking, Service } from "@/lib/types";
+import type { Artist, ArtistSchedule, Booking, CalendarHold, DayBreak, Service } from "@/lib/types";
 
 const MINIMUM_APPOINTMENT_MINUTES = 90;
 
@@ -27,12 +27,22 @@ function minutesFromTime(value: string) {
   return hours * 60 + minutes;
 }
 
+export interface SlotRules {
+  bufferMinutes?: number;
+  minimumNoticeHours?: number;
+  bookingWindowDays?: number;
+  busy?: readonly CalendarHold[];
+  breaks?: readonly DayBreak[];
+  now?: string;
+}
+
 export function appointmentSlotsForDate(
   artist: SlotArtist,
   date: string,
   bookings: readonly SlotBooking[],
   durationMinutes = MINIMUM_APPOINTMENT_MINUTES,
   today = DEMO_TODAY,
+  rules?: SlotRules,
 ) {
   const day = artist.availability.find((item) => item.date === date);
   const hours = artist.workingHours.find((item) => item.day === weekdayIndex(date));
@@ -54,13 +64,55 @@ export function appointmentSlotsForDate(
       return { start, end: start + normalizedDuration(booking.durationMinutes) };
     });
 
+  const buffer = clampMinutes(rules?.bufferMinutes, 0, 180);
+  const held = [
+    ...heldAppointments.map((item) => ({ start: item.start, end: item.end + buffer })),
+    ...(rules?.busy ?? [])
+      .filter((item) => item.date === date && item.start < item.end)
+      .map((item) => ({ start: minutesFromTime(item.start), end: minutesFromTime(item.end) + buffer })),
+    ...(rules?.breaks ?? [])
+      .filter((item) => item.day === weekdayIndex(date) && item.start < item.end)
+      .map((item) => ({ start: minutesFromTime(item.start), end: minutesFromTime(item.end) + buffer })),
+  ];
+  const noticeHours = clampMinutes(rules?.minimumNoticeHours, 0, 24 * 30);
+  const windowDays = rules?.bookingWindowDays && rules.bookingWindowDays > 0 ? Math.min(3650, Math.round(rules.bookingWindowDays)) : 0;
+  const earliest = noticeHours > 0 ? Date.parse(rules?.now ?? `${today}T00:00:00Z`) + noticeHours * 60 * 60 * 1000 : 0;
+  const latestDate = windowDays > 0 ? addDaysUtc(today, windowDays) : "";
+
   const available = scheduled.filter((slot) => {
     const start = minutesFromTime(slot);
     const end = start + duration;
-    return !heldAppointments.some((held) => start < held.end && held.start < end);
+    if (end + buffer > close) return false;
+    if (latestDate && date > latestDate) return false;
+    if (earliest && Date.parse(`${date}T${slot}:00Z`) < earliest) return false;
+    return !held.some((item) => start < item.end && item.start < end);
   });
 
   return { scheduled, available };
+}
+
+function clampMinutes(value: number | undefined, min: number, max: number) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return 0;
+  return Math.min(max, Math.max(min, Math.round(value)));
+}
+
+function addDaysUtc(date: string, days: number) {
+  const next = new Date(`${date}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + days);
+  return next.toISOString().slice(0, 10);
+}
+
+export function scheduleRules(artist: Pick<Artist, "schedule" | "calendarHolds">): SlotRules | undefined {
+  const schedule: ArtistSchedule | undefined = artist.schedule;
+  const busy = artist.calendarHolds ?? [];
+  if (!schedule && !busy.length) return undefined;
+  return {
+    bufferMinutes: schedule?.bufferMinutes,
+    minimumNoticeHours: schedule?.minimumNoticeHours,
+    bookingWindowDays: schedule?.bookingWindowDays,
+    breaks: schedule?.breaks,
+    busy,
+  };
 }
 
 export type AppointmentDaySlots = ReturnType<typeof appointmentSlotsForDate>;
