@@ -6,7 +6,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useDemo } from "@/context/demo-context";
 import { canReschedule, type BookingAction } from "@/lib/booking";
 import { cancellationOutcome, cancellationPolicyFor, cancellationSummary, settleCancellation } from "@/lib/cancellation";
-import { formatDate, formatDateTime, formatTime, money } from "@/lib/format";
+import { cn, formatDate, formatDateTime, formatTime, money } from "@/lib/format";
+import { useMobileBatch } from "@/components/mobile-list";
 import { quoteSplit } from "@/lib/money";
 import { bookingPath } from "@/lib/permissions";
 import { slotsFor } from "@/lib/mutations";
@@ -14,20 +15,19 @@ import type { Booking, Role } from "@/lib/types";
 import { ReviewComposer } from "@/components/reviews";
 import { Button, Empty, Field, PageHeader, Photo, SelectInput, StatusPill, TextInput, Area } from "@/components/ui";
 
-export function BookingCards({ bookings, role, empty, pageSize }: { bookings: Booking[]; role: Role; empty: string; pageSize?: number }) {
+export function BookingCards({ bookings, role, empty }: { bookings: Booking[]; role: Role; empty: string }) {
   const { state } = useDemo();
-  const [shown, setShown] = useState(pageSize ?? bookings.length);
+  const page = useMobileBatch(bookings.map((booking) => booking.id).join("|"));
   if (!bookings.length) return <Empty title="Nothing here" body={empty} />;
-  const visible = pageSize ? bookings.slice(0, shown) : bookings;
   return (
     <div className="grid gap-6">
     <ul className="border border-line bg-white">
-      {visible.map((booking) => {
+      {bookings.map((booking, index) => {
         const artist = state.artists.find((item) => item.id === booking.artistId);
         const customer = state.customers.find((item) => item.id === booking.customerId);
         const who = role === "customer" ? artist?.name : role === "artist" ? customer?.name : `${customer?.name} · ${artist?.name}`;
         return (
-          <li key={booking.id} className="border-b border-line last:border-b-0">
+          <li key={booking.id} className={cn("border-b border-line last:border-b-0", page.itemClass(index))}>
             <Link href={bookingPath(role, booking.id)} className="grid gap-3 px-4 py-4 transition-colors hover:bg-paper md:grid-cols-[1.4fr_1fr_auto] md:items-center">
               <span>
                 <span className="block font-medium">{booking.serviceName}</span>
@@ -40,11 +40,7 @@ export function BookingCards({ bookings, role, empty, pageSize }: { bookings: Bo
         );
       })}
     </ul>
-    {pageSize && shown < bookings.length ? (
-      <div>
-        <Button type="button" variant="secondary" onClick={() => setShown((count) => count + pageSize)}>See More</Button>
-      </div>
-    ) : null}
+    {page.more(bookings.length)}
     </div>
   );
 }

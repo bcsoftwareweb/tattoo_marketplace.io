@@ -19,7 +19,8 @@ import { BOROUGHS, PLACEMENTS, WEEKDAYS } from "@/lib/constants";
 import { latestDesignOwnershipRequest } from "@/lib/design-ownership";
 import { readImageFile } from "@/lib/files";
 import { hashtagLabel, parseHashtags } from "@/lib/hashtags";
-import { formatDate, formatDateTime, formatDuration, money, weekdayName } from "@/lib/format";
+import { cn, formatDate, formatDateTime, formatDuration, money, weekdayName } from "@/lib/format";
+import { useMobileBatch } from "@/components/mobile-list";
 import { deleteCommunityVideo, saveCommunityVideo } from "@/lib/community-video";
 import { isOpenBooking, portfolioFor, reviewsFor, servicesFor } from "@/lib/selectors";
 import { adminStats, artistFinance } from "@/lib/selectors";
@@ -48,15 +49,17 @@ async function discardSavedFlash(videoId: string, toast: (message: string) => vo
 
 export function NotificationList() {
   const { state, session, readNotification, readAll } = useDemo();
+  const items = state.notifications.filter((item) => item.userId === session?.userId);
+  const page = useMobileBatch(items.map((item) => item.id).join("|"));
   if (!session) return null;
-  const items = state.notifications.filter((item) => item.userId === session.userId);
   return (
     <div className="grid gap-6">
       <PageHeader eyebrow="Inbox" title="Notifications" action={<Button type="button" variant="secondary" onClick={readAll}>Mark all read</Button>} />
       {items.length ? (
+        <>
         <ul className="border border-line bg-white">
-          {items.map((item) => (
-            <li key={item.id} className="border-b border-line last:border-b-0">
+          {items.map((item, index) => (
+            <li key={item.id} className={cn("border-b border-line last:border-b-0", page.itemClass(index))}>
               <Link href={item.href} onClick={() => readNotification(item.id)} className="block px-4 py-4 hover:bg-paper">
                 <span className="flex items-center justify-between gap-3">
                   <span className="font-medium">{item.title}</span>
@@ -68,6 +71,8 @@ export function NotificationList() {
             </li>
           ))}
         </ul>
+        {page.more(items.length)}
+        </>
       ) : <Empty title="No notifications" body="Booking updates and messages will collect here." />}
     </div>
   );
@@ -97,7 +102,7 @@ export function CustomerBookings() {
     <div className="grid gap-6">
       <PageHeader eyebrow="Customer" title="My bookings" description="Open a booking to move the time, accept a proposal, pay the deposit, or cancel." />
       <Tabs tabs={[{ id: "upcoming", label: "Upcoming" }, { id: "pending", label: "Pending" }, { id: "completed", label: "Completed" }, { id: "closed", label: "Closed" }]} value={tab} onChange={setTab} />
-      <BookingCards key={tab} bookings={groups[tab] ?? []} role="customer" empty="Nothing in this tab." pageSize={3} />
+      <BookingCards key={tab} bookings={groups[tab] ?? []} role="customer" empty="Nothing in this tab." />
     </div>
   );
 }
@@ -105,10 +110,10 @@ export function CustomerBookings() {
 export function CustomerFavorites() {
   const customer = useSignedCustomer();
   const { state, favorite } = useDemo();
-  const [shown, setShown] = useState(3);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const savedIds = customer ? state.favorites[customer.id] ?? [] : [];
+  const page = useMobileBatch(savedIds.join("|"));
   if (!customer) return null;
-  const savedIds = state.favorites[customer.id] ?? [];
   const visitedIds = new Set(state.bookings.filter((booking) => booking.customerId === customer.id && booking.status === "completed").map((booking) => booking.artistId));
   const orderedIds = [...savedIds.filter((id) => visitedIds.has(id)), ...savedIds.filter((id) => !visitedIds.has(id))];
   const artists = orderedIds.map((id) => state.artists.find((artist) => artist.id === id)).filter((artist): artist is Artist => Boolean(artist));
@@ -145,8 +150,8 @@ export function CustomerFavorites() {
       {artists.length ? (
         <>
         <ul className="grid gap-3">
-          {artists.slice(0, shown).map((artist) => (
-              <li key={artist.id} className="flex items-center justify-between gap-3 border border-line bg-white p-3">
+          {artists.map((artist, index) => (
+              <li key={artist.id} className={cn("flex items-center justify-between gap-3 border border-line bg-white p-3", page.itemClass(index))}>
                 <button type="button" className="flex min-w-0 items-center gap-3 text-left" onClick={() => setSelectedId(artist.id)}>
                   <Photo src={artist.photo} alt="" className="h-16 w-14" />
                   <span><span className="block font-medium">{artist.name}</span><span className="text-sm text-mute">{artist.neighborhood}</span></span>
@@ -158,11 +163,7 @@ export function CustomerFavorites() {
               </li>
           ))}
         </ul>
-        {shown < artists.length ? (
-          <div>
-            <Button type="button" variant="secondary" onClick={() => setShown((count) => count + 3)}>See More</Button>
-          </div>
-        ) : null}
+        {page.more(artists.length)}
         </>
       ) : <Empty title="No saved artists" body="Save an artist from their profile. After a completed sitting, that artist can be reviewed from this list." action={<Button href="/artists">Browse artists</Button>} />}
     </div>
@@ -1011,18 +1012,19 @@ export function ShopHiring() {
   const [message, setMessage] = useState("");
   const [startDate, setStartDate] = useState("");
   const [error, setError] = useState("");
-  if (!shop) return null;
-
   const artists = state.artists.filter((artist) => {
-    if (artist.verificationStatus !== "approved") return false;
+    if (!shop || artist.verificationStatus !== "approved") return false;
     if (!q) return true;
     return `${artist.name} ${artist.studioName} ${artist.neighborhood} ${artist.borough} ${artist.specialties.join(" ")}`
       .toLowerCase()
       .includes(q.toLowerCase());
   });
   const requests = (Array.isArray(state.hireRequests) ? state.hireRequests : [])
-    .filter((request) => request.shopId === shop.id)
+    .filter((request) => request.shopId === shop?.id)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const artistPage = useMobileBatch(artists.map((artist) => artist.id).join("|"));
+  const requestPage = useMobileBatch(requests.map((request) => request.id).join("|"));
+  if (!shop) return null;
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -1060,8 +1062,8 @@ export function ShopHiring() {
         <PageHeader eyebrow="Artist directory" title="Find platform artists" />
         <TextInput value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search artist, studio, location, or specialty" aria-label="Search artists" />
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {artists.map((artist) => (
-            <article key={artist.id} className="border border-line bg-white p-4">
+          {artists.map((artist, index) => (
+            <article key={artist.id} className={cn("border border-line bg-white p-4", artistPage.itemClass(index))}>
               <div className="flex items-center gap-3">
                 <Photo src={artist.photo} alt="" className="h-16 w-14" />
                 <div>
@@ -1077,16 +1079,18 @@ export function ShopHiring() {
             </article>
           ))}
         </div>
+        {artistPage.more(artists.length)}
       </section>
 
       <section>
         <h2 className="mb-4 font-display text-2xl">Hire requests</h2>
         {requests.length ? (
+          <>
           <ul className="border border-line bg-white">
-            {requests.map((request) => {
+            {requests.map((request, index) => {
               const artist = state.artists.find((item) => item.id === request.artistId);
               return (
-                <li key={request.id} className="border-b border-line p-4 last:border-b-0">
+                <li key={request.id} className={cn("border-b border-line p-4 last:border-b-0", requestPage.itemClass(index))}>
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <p className="font-medium">{artist?.name ?? "Artist"} · {request.roleTitle}</p>
@@ -1099,6 +1103,8 @@ export function ShopHiring() {
               );
             })}
           </ul>
+          {requestPage.more(requests.length)}
+          </>
         ) : <Empty title="No hire requests" body="Send the first request to a verified artist." />}
       </section>
     </div>
@@ -1110,15 +1116,17 @@ export function ArtistHiring() {
   const requests = (Array.isArray(state.hireRequests) ? state.hireRequests : [])
     .filter((request) => request.artistId === session?.userId)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const page = useMobileBatch(requests.map((request) => request.id).join("|"));
   return (
     <div className="grid gap-6">
       <PageHeader eyebrow="Artist" title="Shop hire requests" description="Accepting a request adds the shop association to your artist profile." />
       {requests.length ? (
+        <>
         <ul className="border border-line bg-white">
-          {requests.map((request) => {
+          {requests.map((request, index) => {
             const shop = state.shops.find((item) => item.id === request.shopId);
             return (
-              <li key={request.id} className="border-b border-line p-5 last:border-b-0">
+              <li key={request.id} className={cn("border-b border-line p-5 last:border-b-0", page.itemClass(index))}>
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
                     <p className="font-medium">{shop?.name ?? "Tattoo shop"} · {request.roleTitle}</p>
@@ -1136,6 +1144,8 @@ export function ArtistHiring() {
             );
           })}
         </ul>
+        {page.more(requests.length)}
+        </>
       ) : <Empty title="No shop hire requests" body="Verified shops can invite you from your artist profile." />}
     </div>
   );
@@ -1146,10 +1156,11 @@ export function ShopOverview() {
   const shop = Array.isArray(state.shops)
     ? state.shops.find((item) => item.id === session?.userId)
     : null;
+  const artists = shop
+    ? state.artists.filter((artist) => (artist.shopIds ?? []).includes(shop.id) && artist.verificationStatus === "approved")
+    : [];
+  const page = useMobileBatch(artists.map((artist) => artist.id).join("|"));
   if (!shop) return null;
-  const artists = state.artists.filter((artist) =>
-    (artist.shopIds ?? []).includes(shop.id) && artist.verificationStatus === "approved",
-  );
   return (
     <div className="grid gap-8">
       <PageHeader eyebrow="Tattoo shop" title={shop.name} description="Independent artists with a current association to this shop." />
@@ -1161,9 +1172,10 @@ export function ShopOverview() {
       <section>
         <h2 className="mb-4 font-display text-2xl">Artists at this shop</h2>
         {artists.length ? (
+          <>
           <ul className="border border-line bg-white">
-            {artists.map((artist) => (
-              <li key={artist.id} className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 last:border-b-0">
+            {artists.map((artist, index) => (
+              <li key={artist.id} className={cn("flex items-center justify-between gap-3 border-b border-line px-4 py-3 last:border-b-0", page.itemClass(index))}>
                 <span className="flex items-center gap-3">
                   <Photo src={artist.photo} alt="" className="h-14 w-12" />
                   <span>
@@ -1175,6 +1187,8 @@ export function ShopOverview() {
               </li>
             ))}
           </ul>
+          {page.more(artists.length)}
+          </>
         ) : <Empty title="No associated artists" body="Approved artists can add this shop from their profile." />}
       </section>
     </div>
@@ -1249,6 +1263,7 @@ export function AdminArtists() {
     const matches = !q || `${artist.name} ${artist.studioName} ${artist.borough}`.toLowerCase().includes(q.toLowerCase());
     return matches && (status === "all" || artist.verificationStatus === status);
   });
+  const page = useMobileBatch(artists.map((artist) => artist.id).join("|"));
   return (
     <div className="grid gap-6">
       <PageHeader eyebrow="Administrator" title="Artists" />
@@ -1263,13 +1278,14 @@ export function AdminArtists() {
         </SelectInput>
       </div>
       <ul className="border border-line bg-white">
-        {artists.map((artist) => (
-          <li key={artist.id} className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 last:border-b-0">
+        {artists.map((artist, index) => (
+          <li key={artist.id} className={cn("flex items-center justify-between gap-3 border-b border-line px-4 py-3 last:border-b-0", page.itemClass(index))}>
             <span><span className="block font-medium">{artist.name}</span><span className="text-sm text-mute">{artist.studioName} · {verificationLabel(artist.verificationStatus)}</span></span>
             <Button href={`/admin/artists/detail?id=${artist.id}`} variant="secondary">Review</Button>
           </li>
         ))}
       </ul>
+      {page.more(artists.length)}
     </div>
   );
 }
@@ -1321,18 +1337,20 @@ export function AdminCustomers() {
   const { state } = useDemo();
   const [q, setQ] = useState("");
   const customers = state.customers.filter((customer) => `${customer.name} ${customer.email} ${customer.neighborhood}`.toLowerCase().includes(q.toLowerCase()));
+  const page = useMobileBatch(customers.map((customer) => customer.id).join("|"));
   return (
     <div className="grid gap-6">
       <PageHeader eyebrow="Administrator" title="Customers" />
       <TextInput value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search customers" aria-label="Search customers" />
       <ul className="border border-line bg-white">
-        {customers.map((customer) => (
-          <li key={customer.id} className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 last:border-b-0">
+        {customers.map((customer, index) => (
+          <li key={customer.id} className={cn("flex items-center justify-between gap-3 border-b border-line px-4 py-3 last:border-b-0", page.itemClass(index))}>
             <span><span className="block font-medium">{customer.name}</span><span className="text-sm text-mute">{customer.email} · {customer.status}</span></span>
             <Button href={`/admin/customers/detail?id=${customer.id}`} variant="secondary">Open</Button>
           </li>
         ))}
       </ul>
+      {page.more(customers.length)}
     </div>
   );
 }
@@ -1406,6 +1424,11 @@ export function AdminMarketplace() {
   const [style, setStyle] = useState<TattooStyle>({ id: "", name: "", slug: "", description: "", image: state.styles[0]?.image ?? "" });
   const [category, setCategory] = useState<Category>({ id: "", name: "", description: "" });
   const [ownershipNotes, setOwnershipNotes] = useState<Record<string, string>>({});
+  const approvedArtists = state.artists.filter((artist) => artist.verificationStatus === "approved");
+  const featuredPage = useMobileBatch(approvedArtists.map((artist) => artist.id).join("|"));
+  const reports = [...state.reports].sort((a, b) => Number(b.status === "open") - Number(a.status === "open") || (a.createdAt < b.createdAt ? 1 : -1));
+  const reportPage = useMobileBatch(reports.map((report) => report.id).join("|"));
+  const reviewPage = useMobileBatch(state.reviews.map((review) => review.id).join("|"));
   const ownershipClaims = state.designOwnershipRequests
     .filter((request) => request.status === "pending" && latestDesignOwnershipRequest(state, request.portfolioItemId)?.id === request.id)
     .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
@@ -1433,13 +1456,14 @@ export function AdminMarketplace() {
       <section>
         <h2 className="font-display text-2xl">Featured artists</h2>
         <ul className="mt-3 border border-line bg-white">
-          {state.artists.filter((artist) => artist.verificationStatus === "approved").map((artist) => (
-            <li key={artist.id} className="flex items-center justify-between border-b border-line px-4 py-3 text-sm last:border-b-0">
+          {approvedArtists.map((artist, index) => (
+            <li key={artist.id} className={cn("flex items-center justify-between border-b border-line px-4 py-3 text-sm last:border-b-0", featuredPage.itemClass(index))}>
               <span>{artist.name}</span>
               <Button type="button" variant="secondary" onClick={() => featureArtist(artist.id)}>{artist.featured ? "Featured" : "Feature"}</Button>
             </li>
           ))}
         </ul>
+        {featuredPage.more(approvedArtists.length)}
       </section>
       <section>
         <h2 className="font-display text-2xl">Design ownership claims</h2>
@@ -1496,11 +1520,11 @@ export function AdminMarketplace() {
         <h2 className="font-display text-2xl">Reports</h2>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-mute">Customer reports arrive here. Review the account, then dismiss the report, close it, or suspend the artist.</p>
         <ul className="mt-3 grid gap-3">
-          {[...state.reports].sort((a, b) => Number(b.status === "open") - Number(a.status === "open") || (a.createdAt < b.createdAt ? 1 : -1)).map((report) => {
+          {reports.map((report, index) => {
             const reporter = state.customers.find((customer) => customer.id === report.reporterId);
             const reportedArtist = report.type === "account" ? state.artists.find((artist) => artist.id === report.targetId) : null;
             return (
-              <li key={report.id} className="border border-line bg-white p-4 text-sm">
+              <li key={report.id} className={cn("border border-line bg-white p-4 text-sm", reportPage.itemClass(index))}>
                 <p className="font-medium">{report.targetLabel}</p>
                 <p className="mt-1 text-xs uppercase tracking-[0.14em] text-mute">{report.type} · {report.status} · {formatDate(report.createdAt)}</p>
                 <p className="mt-3 leading-6">{report.reason}</p>
@@ -1516,12 +1540,13 @@ export function AdminMarketplace() {
             );
           })}
         </ul>
+        {reportPage.more(reports.length)}
       </section>
       <section>
         <h2 className="font-display text-2xl">Reviews</h2>
         <ul className="mt-3 grid gap-3">
-          {state.reviews.map((review) => (
-            <li key={review.id} className="border border-line bg-white p-4 text-sm">
+          {state.reviews.map((review, index) => (
+            <li key={review.id} className={cn("border border-line bg-white p-4 text-sm", reviewPage.itemClass(index))}>
               <p className="font-medium">{review.title} · {review.status}</p>
               <p className="mt-1 text-mute">{review.body}</p>
               <div className="mt-3 flex gap-2">
@@ -1532,6 +1557,7 @@ export function AdminMarketplace() {
             </li>
           ))}
         </ul>
+        {reviewPage.more(state.reviews.length)}
       </section>
     </div>
   );
