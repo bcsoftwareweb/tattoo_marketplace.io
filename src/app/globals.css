@@ -37,6 +37,21 @@ body {
   }
 }
 
+@keyframes cookie-rise {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+.cookie-bar {
+  animation: cookie-rise 500ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cookie-bar {
+    animation: none;
+  }
+}
+
 ::selection {
   background: #090909;
   color: #ffffff;

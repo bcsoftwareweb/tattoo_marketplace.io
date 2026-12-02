@@ -43,32 +43,34 @@ export function CookieConsent() {
       {!consent && !open ? (
         <section
           aria-label="Your Privacy Matters"
-          className="fixed inset-x-3 z-40 border border-[#d4d4d4] bg-[#ffffff] p-4 text-[#151515] shadow-none max-md:bottom-[calc(3.5rem+env(safe-area-inset-bottom))] md:inset-x-auto md:right-6 md:bottom-6 md:w-[28rem]"
+          className="cookie-bar fixed inset-x-0 z-40 border-t border-[#262626] bg-[#090909] text-[#ffffff] max-md:bottom-[calc(3.5rem+env(safe-area-inset-bottom))] md:bottom-0"
         >
-          <h2 className="font-display text-xl">Your Privacy Matters</h2>
-          <p className="mt-2 text-sm leading-6 text-[#5c5c5c]">We use cookies and similar technologies to keep the marketplace secure, improve your experience, and understand how our platform is used.</p>
-          <p className="mt-3 flex gap-4 text-sm">
-            <Link href="/legal/privacy" className="underline">Privacy Policy</Link>
-            <Link href="/legal/cookies" className="underline">Cookie Policy</Link>
-          </p>
-          <div className="mt-4 grid gap-2 sm:grid-cols-3">
-            <button type="button" className={choiceButton} onClick={() => { acceptAll(); setOpen(false); }}>Accept All</button>
-            <button type="button" className={choiceButton} onClick={() => { rejectOptional(); setOpen(false); }}>Reject Optional</button>
-            <button type="button" className={choiceButton} onClick={() => { setDraft(optionalOff); setOpen(true); }}>Customize Preferences</button>
+          <div className="mx-auto flex w-full max-w-3xl flex-col items-center px-5 py-4 text-center md:px-8 md:py-5">
+            <h2 className="font-display text-xl">Your Privacy Matters</h2>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-[#a3a3a3]">We use cookies and similar technologies to keep the marketplace secure, improve your experience, and understand how our platform is used.</p>
+            <p className="mt-3 flex gap-4 text-sm text-[#e5e5e5]">
+              <Link href="/legal/privacy" className="underline decoration-[#3d3d3d] underline-offset-4 hover:decoration-white">Privacy Policy</Link>
+              <Link href="/legal/cookies" className="underline decoration-[#3d3d3d] underline-offset-4 hover:decoration-white">Cookie Policy</Link>
+            </p>
+            <div className="mt-4 grid w-full max-w-xl grid-cols-3 gap-2">
+              <button type="button" className={choiceButton} onClick={() => { acceptAll(); setOpen(false); }}>Accept All</button>
+              <button type="button" className={choiceButton} onClick={() => { rejectOptional(); setOpen(false); }}>Reject Optional</button>
+              <button type="button" className={choiceButton} onClick={() => { setDraft(optionalOff); setOpen(true); }}>Customize Preferences</button>
+            </div>
           </div>
         </section>
       ) : null}
       {open ? (
-        <div className="fixed inset-0 z-[70] grid place-items-end bg-[#151515]/50 p-3 sm:place-items-center" role="presentation" onClick={() => setOpen(false)}>
+        <div className="fixed inset-0 z-[70] grid place-items-end bg-[#090909]/70 p-3 sm:place-items-center" role="presentation" onClick={() => setOpen(false)}>
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
-            className="max-h-[90vh] w-full max-w-lg overflow-y-auto border border-[#d4d4d4] bg-[#ffffff] p-5 text-[#151515]"
+            className="cookie-bar max-h-[90vh] w-full max-w-lg overflow-y-auto border border-[#262626] bg-[#090909] p-5 text-[#ffffff]"
             onClick={(event) => event.stopPropagation()}
           >
             <h2 id={titleId} className="font-display text-2xl">Cookie preferences</h2>
-            <p className="mt-2 text-sm leading-6 text-[#5c5c5c]">Choose what this browser may remember. You can change this later from the footer.</p>
+            <p className="mt-2 text-sm leading-6 text-[#a3a3a3]">Choose what this browser may remember. You can change this later from the footer.</p>
             <ul className="mt-5 grid gap-3">
               <Preference
                 title="Strictly necessary"
@@ -112,7 +114,7 @@ export function OpenCookiePreferences({ className, children, onOpen }: { classNa
   return <button type="button" className={className} onClick={() => { window.dispatchEvent(new Event(OPEN_COOKIE_PREFERENCES)); onOpen?.(); }}>{children}</button>;
 }
 
-const choiceButton = "h-11 border border-[#d4d4d4] bg-[#ffffff] px-3 text-sm text-[#151515] hover:border-[#151515]";
+const choiceButton = "min-h-11 border border-[#3d3d3d] bg-transparent px-2 py-2 text-sm leading-5 text-[#ffffff] hover:border-[#ffffff]";
 
 function Preference({
   title,
@@ -129,7 +131,7 @@ function Preference({
 }) {
   const id = useId();
   return (
-    <li className="border border-[#d4d4d4] p-3">
+    <li className="border border-[#262626] p-3 text-left">
       <div className="flex items-center justify-between gap-4">
         <label id={id} className="text-sm font-medium">{title}</label>
         <button
@@ -138,13 +140,13 @@ function Preference({
           aria-checked={checked}
           aria-labelledby={id}
           disabled={disabled}
-          className={`relative h-6 w-11 shrink-0 border border-[#d4d4d4] ${checked ? "bg-[#151515]" : "bg-[#ffffff]"} disabled:opacity-70`}
+          className={`relative h-6 w-11 shrink-0 border border-[#3d3d3d] ${checked ? "bg-[#ffffff]" : "bg-transparent"} disabled:opacity-70`}
           onClick={() => onChange(!checked)}
         >
-          <span className={`absolute top-0.5 h-4 w-4 ${checked ? "right-0.5 bg-[#ffffff]" : "left-0.5 bg-[#151515]"}`} />
+          <span className={`absolute top-0.5 h-4 w-4 ${checked ? "right-0.5 bg-[#090909]" : "left-0.5 bg-[#ffffff]"}`} />
         </button>
       </div>
-      <p className="mt-2 text-sm leading-6 text-[#5c5c5c]">{body}</p>
+      <p className="mt-2 text-sm leading-6 text-[#a3a3a3]">{body}</p>
     </li>
   );
 }
